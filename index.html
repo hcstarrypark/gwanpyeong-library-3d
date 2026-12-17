@@ -80,6 +80,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 .body h3{font-family:var(--ui);font-size:calc(var(--fs) * 1.08);font-weight:900;margin:.1em 0 .7em;letter-spacing:.02em;text-indent:0}
 .body.verse p{text-indent:0;white-space:pre-line;margin-bottom:1em}
 .body .note{font-family:var(--ui);font-size:calc(var(--fs) * .86);color:#4a4f58;border-left:3px solid #ff5a36;padding-left:.7em;display:inline-block;text-indent:0}
+.body .tb-toc{display:grid;gap:.45em;margin:.4em 0 1em}.body .tb-toc div{display:flex;gap:.8em;align-items:baseline;font-family:var(--ui);font-weight:700}.body .tb-toc b{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;border-radius:50%;background:var(--cover,#2f6fed);color:#fff;font-size:.8em}
+.body .tb-note{text-indent:0;color:#6b7078;font-size:.82em}
+.body .tb-ex{font-family:var(--ui);background:#f4f1e8;border-radius:8px;padding:.6em .9em;margin:.2em 0 .8em;line-height:1.7;white-space:normal}
+.body .tb-q{font-family:var(--ui);border:2px solid var(--cover,#2f6fed);border-radius:10px;padding:.55em .9em;margin-top:.4em;font-size:.92em}.body .tb-q b{display:block;color:var(--cover,#2f6fed);margin-bottom:.25em}.body .tb-q div{margin:.25em 0}.body .tb-q.soft{border-style:dashed}
+.body .tb-line{display:block;border-bottom:1.5px dotted #b5b1a6;height:1.5em}
 .folio{flex:none;text-align:center;font-family:var(--ui);font-size:calc(var(--fs) * .7);color:#8b8f97;margin-top:.6em}
 .titlepage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:12%;box-sizing:border-box}
 .tp-genre{font-family:var(--ui);font-size:calc(var(--fs) * .72);letter-spacing:.2em;color:#ff5a36;font-weight:800}
@@ -292,9 +297,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 <script src="books-long.js"></script>
 <script src="books-extra.js"></script>
 <script src="bookgen.js"></script>
+<script src="textbooks.js?v=2026-12-17a"></script>
 <script>
 // GitHub Pages lets browsers reuse the page for 10 minutes: if a newer build is online, load it straight away
-const BUILD='2026-11-11d';
+const BUILD='2026-12-17a';
 (()=>{ try{ fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ const m=t.match(/const BUILD='([^']+)'/);
   if(m && m[1]!==BUILD && sessionStorage.getItem('gp-build')!==m[1]){ sessionStorage.setItem('gp-build',m[1]); location.replace(location.pathname+'?v='+m[1]); } }).catch(()=>{}); }catch(e){} })();
 /* ============================================================
@@ -315,7 +321,7 @@ function pageHTML(item){
   const b = cur;
   if(!item) return '';
   if(item.t==='endpaper') return `<div class="endpaper" style="--c:${b.color}"></div>`;
-  if(item.t==='title') return `<div class="titlepage"><div class="tp-genre">${b.genre} · ${b.en}</div><h1>${b.title}</h1><div class="tp-rule"></div><div class="tp-author">${b.author} 지음</div><div class="tp-press">관평도서관 문고</div></div>`;
+  if(item.t==='title') return `<div class="titlepage"><div class="tp-genre">${b.genre} · ${b.en}</div><h1>${b.title}</h1><div class="tp-rule"></div><div class="tp-author">${b.byline||b.author+' 지음'}</div><div class="tp-press">${b.press||'관평도서관 문고'}</div></div>`;
   if(item.t==='end') return `<div class="endpage"><div class="fin">끝</div><p>${b.note||''}</p></div>`;
   return `<div class="pc"><div class="running">${b.title}</div><div class="body${b.verse?' verse':''}">${fmt(item.text)}</div><div class="folio">${item.n}</div></div>`;
 }
@@ -462,6 +468,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   camera.rotation.order = 'YXZ';
 
   const RW = 13, RL = 24, RH = 3.3;   // half width, half length, ceiling height (metres)
+  const SCH = {X0:-3, X1:13, Z0:66, Z1:110, ST:3.6, T:.25, WALL:52, ROAD1:47, BX0:-31, BX1:-15, BZ0:53.5, DZ0:86, DZ1:90};   // 관평초 main building (walkable inside), the road and the school wall
   const BH = 12.4, F1 = 4.4, F2 = 8.4;  // roof line and the two upper floor levels on the facade
   const DOOR_W = 2.15, DOOR_H = 2.6, OPEN_H = 3.35, LEAF_W = 1.15, FACADE_T = .3;
 
@@ -851,7 +858,18 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const glassM=new THREE.MeshStandardMaterial({color:lin(0x9fc3dc),roughness:.15,metalness:.4,transparent:true,opacity:.6});
     const block=(x0,x1,z0,z1,floors,m)=>{ const hgt=floors*ST; slab(x0,x1,0,hgt,z0,z1,[m,m,roofM,roofM,m,m],ST); slab(x0-.12,x1+.12,hgt-.05,hgt+.55,z0-.12,z1+.12,parapet); return hgt; };
     const MX0=-3, MX1=13, BX0=-31, BX1=-15, Z0=WALL+14, BZ0=WALL+1.5;   // main building on the viewer's left (+x) past the car park; the brick hall on the right, right behind the wall
-    const mh=block(MX0,MX1,Z0,Z0+44,4,beige);                   // main building: long along the view, short end towards us
+    const mh=4*ST;   // main building: long along the view, short end towards us; hollow, so it can be walked into
+    { const P=X.paint, T=SCH.T, Z1=Z0+44, sh=(x0,x1,y0,y1,z0,z1,inF)=>{ const m=[beige,beige,roofM,roofM,beige,beige]; m[inF]=P; slab(x0,x1,y0,y1,z0,z1,m,ST); };
+      sh(MX0,MX0+T,0,mh,Z0,SCH.DZ0,0); sh(MX0,MX0+T,0,mh,SCH.DZ1,Z1,0); sh(MX0,MX0+T,2.7,mh,SCH.DZ0,SCH.DZ1,0);
+      sh(MX1-T,MX1,0,mh,Z0,Z1,1); sh(MX0+T,MX1-T,0,mh,Z0,Z0+T,4); sh(MX0+T,MX1-T,0,mh,Z1-T,Z1,5);
+      slab(MX0,MX1,mh-.3,mh,Z0,Z1,[roofM,roofM,roofM,P,roofM,roofM]); slab(MX0-.12,MX1+.12,mh-.05,mh+.55,Z0-.12,Z1+.12,parapet);
+      // the front door: a dark steel frame with two glass leaves slid open
+      const fr=new THREE.MeshStandardMaterial({color:lin(0x3b4148),roughness:.4,metalness:.5});
+      slab(MX0-.06,MX0+T+.02,2.6,2.75,SCH.DZ0,SCH.DZ1,fr); for(const z of [SCH.DZ0,SCH.DZ1-.08]) slab(MX0-.06,MX0+T+.02,0,2.6,z,z+.08,fr);
+      for(const [a,b] of [[SCH.DZ0-1.95,SCH.DZ0],[SCH.DZ1,SCH.DZ1+1.95]]){ slab(MX0-.07,MX0-.03,0,2.55,a,b,glassM); slab(MX0-.08,MX0-.02,0,.08,a,b,fr); slab(MX0-.08,MX0-.02,2.5,2.58,a,b,fr); }
+      slab(MX0-1.6,MX0,0,.02,SCH.DZ0+.2,SCH.DZ1-.2,new THREE.MeshStandardMaterial({color:lin(0x4a4f55),roughness:1}));
+      for(const z of [Z0+18.6,Z0+25.4]) collideBox(MX0-3.03,MX0-2.57,0,ST,z-.23,z+.23);
+      for(const x of [BX1+3.5,MX0-3.5]) collideBox(x-.26,x+.26,0,4,Z0+5.74,Z0+6.26); }
     block(BX0,BX1,BZ0,BZ0+26,3,brick);                          // red-brick hall, almost on the fence
     // the main entrance on the east face, with a canopy and columns; the name over the short end that faces the library
     slab(MX0-3.2,MX0,ST,ST+.45,Z0+18,Z0+26,X.white); for(const z of [Z0+18.6,Z0+25.4]){ const c=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,ST,16),X.white); c.position.set(MX0-2.8,ST/2,z); scene.add(c); }
@@ -883,9 +901,10 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const signTex=[[nameSign.children[0].material.map,drawName],[banner.children[0].material.map,drawBanner]];   // grab the textures now: the meshes get merged into static batches later
     emblem.onload=()=>{ for(const [t,draw] of signTex){ const c=t.image; draw(c.getContext('2d'),c.width,c.height); t.needsUpdate=true; } };
     { const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:lin(0x5c5e60),roughness:.95,flatShading:true})); rock.position.set(7.2,1.1,WALL+1.6); rock.scale.set(.9,1.4,.6); rock.rotation.y=.4; scene.add(rock);
-      slab(6.0,8.4,0,.35,WALL+.9,WALL+2.3,X.granite,1.2); }
+      slab(6.0,8.4,0,.35,WALL+.9,WALL+2.3,X.granite,1.2); collideBox(6.0,8.4,0,1.6,WALL+.9,WALL+2.3); }
     // a few parked cars in the bays
     for(const [x,c] of [[-11,0xf2f2f0],[-7,0x2b2f36],[2,0xd8dde2],[9,0xf2f2f0],[14,0x3a4a62],[19,0xe9eaec],[25,0x1d1f22]]){
+      collideBox(x-.92,x+.92,0,1.25,WALL+1.95,WALL+6.45);
       const m=new THREE.MeshStandardMaterial({color:lin(c),roughness:.35,metalness:.25}); box(1.8,.55,4.4,m,x,.45,WALL+4.2); box(1.6,.5,2.4,m,x,.95,WALL+4.0); for(const [dx,dz] of [[-.75,1.4],[.75,1.4],[-.75,-1.4],[.75,-1.4]]){ const t=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.22,12),M.black); t.rotation.z=Math.PI/2; t.position.set(x+dx,.3,WALL+4.2+dz); scene.add(t); } }
   }
 
@@ -3539,6 +3558,250 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   // instanced decor books (the page-edge colour replaces the tint on top/bottom faces)
   let shelfCount=0;
   // one instanced set per spine style and floor, so only the floor in view is drawn
+  /* ---------- 대전관평초등학교 본관 inside: twelve classrooms (two per grade) on 1F–3F, a corridor, stairs at the north end ----------
+     Each classroom: green boards and a screen at the front, desks laid out its own way, numbered cubby lockers at the back.
+     Every pupil has a set of 2nd-term textbooks for the grade (textbooks.js): half in the desk drawer, half in the locker. */
+  const school={ keep:[], lights:[[],[],[]], rooms:[], tbSets:[], deskTop:new Map() };
+  { const S=SCH, ST=S.ST, lin=c=>new THREE.Color(c).convertSRGBToLinear();
+    const xi0=S.X0+S.T, xi1=S.X1-S.T, zi0=S.Z0+S.T, zi1=S.Z1-S.T;
+    const CX0=3.8, CX1=4.0, EX0=6.6, EW=6.8, SZ=73.0, HOLE_Z=71.0;
+    const ROOMZ=[[73.2,82.2],[82.4,91.4],[91.6,100.6],[100.8,zi1]];
+    school.box={xi0,xi1,zi0,zi1,EW,ROOMZ,CX1,EX0};
+    const wallM=new THREE.MeshStandardMaterial({map:ctex(256,256,(g,w,h)=>{ g.fillStyle='#f1ede2'; g.fillRect(0,0,w,h); for(let i=0;i<500;i++){ g.fillStyle=`rgba(0,0,0,${Math.random()*.03})`; g.fillRect(Math.random()*w,Math.random()*h,2,2); } }),roughness:.9});
+    const ceilM=new THREE.MeshStandardMaterial({map:ctex(256,256,(g,w,h)=>{ g.fillStyle='#f4f4f1'; g.fillRect(0,0,w,h); g.strokeStyle='#d9dad6'; g.lineWidth=2; for(let x=0;x<=w;x+=128){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke(); g.beginPath(); g.moveTo(0,x); g.lineTo(w,x); g.stroke(); } for(let i=0;i<900;i++){ g.fillStyle='rgba(120,120,110,.18)'; g.fillRect(Math.random()*w,Math.random()*h,1.5,1.5); } }),roughness:.95});
+    const terrazzo=new THREE.MeshStandardMaterial({map:ctex(256,256,(g,w,h)=>{ g.fillStyle='#c9c6bd'; g.fillRect(0,0,w,h); for(let i=0;i<2600;i++){ const c=['#8d8a82','#eeeae0','#6f6c66','#b5ab99'][i%4]; g.fillStyle=c; g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3); } g.strokeStyle='rgba(70,70,70,.35)'; g.lineWidth=2; g.strokeRect(0,0,w,h); }),roughness:.35});
+    const woodTex=ctex(512,512,(g,w,h)=>{ for(let r=0;r<8;r++){ const y=r*64; for(let x=-(r%2)*90;x<w;x+=180){ const l=58+Math.random()*16; g.fillStyle=`hsl(30,${45+Math.random()*10}%,${l-12}%)`; g.fillRect(x,y,178,62);
+      for(let k=0;k<6;k++){ g.strokeStyle=`rgba(80,45,20,${.08+Math.random()*.1})`; g.beginPath(); g.moveTo(x,y+8+k*9+Math.random()*4); g.bezierCurveTo(x+60,y+6+k*9,x+120,y+12+k*9,x+178,y+8+k*9); g.stroke(); } } g.fillStyle='rgba(60,35,15,.5)'; g.fillRect(0,y+62,w,2); } },{repeat:[4,6]});
+    const woodFloor=new THREE.MeshStandardMaterial({map:woodTex,roughness:.45});
+    const dado=solid('#7d9a86'), board=solid('#3f6d55'), metal=new THREE.MeshStandardMaterial({color:0xe9ebec,roughness:.4,metalness:.4});
+    const cabW=solid('#f2f2ee'), oak=new THREE.MeshStandardMaterial({color:lin('#c9955d'),roughness:.55}), oakDark=new THREE.MeshStandardMaterial({color:lin('#a8743f'),roughness:.6});
+    const W=(x0,x1,y0,y1,z0,z1,m=wallM)=>{ slab(x0,x1,y0,y1,z0,z1,m,2.4); collideBox(x0,x1,y0,y1,z0,z1); };
+    const plane=(w,h,m,x,y,z,ry=0,rx=0)=>{ const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m); p.position.set(x,y,z); p.rotation.set(rx,ry,0,'YXZ'); scene.add(p); return p; };
+    const today=new Date(), DAYS='일월화수목금토', dateStr=`${today.getMonth()+1}월 ${today.getDate()}일 (${DAYS[today.getDay()]})`;
+
+    /* floors, ceilings and the stair hole */
+    slab(xi0,xi1,-.2,.003,zi0,zi1,[ceilM,ceilM,terrazzo,ceilM,ceilM,ceilM],1.2);
+    const lampM=new THREE.MeshBasicMaterial({color:0xfbfbf6});
+    school.mtx=null;
+    for(let k=1;k<=3;k++){ const y=k*ST, m=[ceilM,ceilM,terrazzo,ceilM,ceilM,ceilM];
+      const rects = k<3 ? [[xi0,EW,zi0,HOLE_Z],[xi0,xi1,HOLE_Z,zi1]] : [[xi0,xi1,zi0,zi1]];
+      for(const [a,b,c,d] of rects){ slab(a,b,y-.2,y,c,d,m,1.2); collideBox(a,b,y-.2,y,c,d); } }
+    /* stairs: two flights per storey with a landing at the north wall (1F→2F, 2F→3F) */
+    const stepM=new THREE.MeshStandardMaterial({color:lin('#bdb8ab'),roughness:.5}), nose=solid('#5b5f63');
+    for(let k=0;k<2;k++){ const b=k*ST;
+      for(let i=0;i<8;i++){ const z1=HOLE_Z-i*.3, z0=z1-.3, top=b+(i+1)*.225; slab(9.9,xi1,b,top,z0,z1,stepM); collideBox(9.9,xi1,b,top,z0,z1); slab(9.9,xi1,top-.01,top+.004,z1-.05,z1,nose); }
+      slab(EW,xi1,b+1.6,b+1.8,zi0,68.6,stepM); collideBox(EW,xi1,b+1.6,b+1.8,zi0,68.6);
+      for(let i=0;i<8;i++){ const z0=68.6+i*.3, z1=z0+.3, top=b+1.8+(i+1)*.225; slab(7.0,9.7,top-.3,top,z0,z1,stepM); collideBox(7.0,9.7,top-.3,top,z0,z1); slab(7.0,9.7,top-.01,top+.004,z0,z0+.05,nose); }
+      W(9.72,9.88,b,b+ST,68.6,HOLE_Z,wallM); slab(9.68,9.92,b+ST-.02,b+ST+1.0,68.6,HOLE_Z,metal);
+    }
+    W(9.72,9.88,2*ST,2*ST+1.05,68.6,HOLE_Z+.1,metal); W(9.85,xi1,2*ST,2*ST+1.05,HOLE_Z,HOLE_Z+.1,metal);   // 3F: rails round the open stairwell (no stairs up to 4F)
+    sign(1.5,.7,600,280,(g,w,h)=>{ g.fillStyle='#fff7d6'; g.fillRect(0,0,w,h); g.fillStyle='#d63b3b'; g.fillRect(0,0,w,64); g.fillStyle='#fff'; g.font='900 40px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('4층 출입금지',w/2,46); g.fillStyle='#333'; g.font='700 30px "Noto Sans KR", sans-serif'; g.fillText('4층은 공사 중이에요.',w/2,140); g.fillText('3층까지만 다닐 수 있어요.',w/2,190); },scene,(9.9+xi1)/2,2*ST+1.6,zi0+.02,0,.15,false);
+
+    /* the corridor and room walls, storey by storey */
+    const WEST_ROOMS=[['교무실','행정실','보건실','방송실'],['과학실','음악실','영어체험실','상담실'],['컴퓨터실','미술실','도서실','다목적실']];
+    for(let k=0;k<3;k++){ const b=k*ST, top=b+ST-.2;
+      // east corridor wall: the stair entrance and two doors into each classroom
+      const holes=[[71.25,72.85,0,2.45]]; for(const [z0,z1] of ROOMZ){ holes.push([z0+.5,z0+1.5,0,2.2],[z1-1.6,z1-.6,0,2.2]); }
+      holedWall(zi0,zi1,0,ST-.2,holes,(u0,u1,v0,v1)=>W(EX0,EW,b+v0,b+v1,u0,u1));
+      // west corridor wall: closed special rooms; on 1F the entrance hall opens onto the corridor
+      const wh = k===0 ? [[84,94,0,ST-.2]] : [];
+      holedWall(zi0,zi1,0,ST-.2,wh,(u0,u1,v0,v1)=>W(CX0,CX1,b+v0,b+v1,u0,u1));
+      slab(CX1,CX1+.01,b,b+1.0,zi0,zi1,dado); slab(EX0-.01,EX0,b,b+1.0,zi0,zi1,dado);
+      // classroom partitions and the stair hall wall
+      for(const z of [SZ,82.2,91.4,100.6]) W(EW,xi1,b,top,z,z+.2);
+      // closed doors along the west wall
+      const zs = k===0 ? [76,80,97.5,104] : [76,82,90,98];
+      WEST_ROOMS[k].forEach((name,i)=>{ const z=zs[i];
+        const d=sign(1.0,2.15,200,430,(g,w,h)=>{ g.fillStyle='#b98b5c'; g.fillRect(0,0,w,h); g.fillStyle='#a77a4c'; g.fillRect(14,14,w-28,h-28); g.fillStyle='#d7e7ef'; g.fillRect(40,40,w-80,120); g.fillStyle='#c0c4c8'; g.fillRect(w-46,230,22,60); },scene,CX1+.02,b+1.075,z,Math.PI/2,0,false);
+        act(d,()=>[name,'잠겨 있어요'],()=>toast(`${name}은(는) 지금 잠겨 있어요. 교실만 둘러볼 수 있어요.`));
+        sign(.62,.2,248,80,(g,w,h)=>{ g.fillStyle='#1d4f8f'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font='800 38px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText(name,w/2,54); },scene,CX1+.3,b+2.45,z,0,0,true); });
+      // corridor ceiling lamps and the lights for this storey
+      for(let z=69;z<zi1;z+=4.2) plane(.3,1.2,lampM,(CX1+EX0)/2,top-.005,z,0,Math.PI/2);
+      school.lights[k].push({p:new THREE.Vector3(5.3,b+2.7,78),k:.9,d:14,dc:1.4,c:new THREE.Color(0xfff6ea)},{p:new THREE.Vector3(5.3,b+2.7,98),k:.9,d:14,dc:1.4,c:new THREE.Color(0xfff6ea)},{p:new THREE.Vector3(9.8,b+2.6,69.5),k:.7,d:9,dc:1.4,c:new THREE.Color(0xfff6ea)});
+      // floor sign in the stair hall
+      sign(.9,.3,360,120,(g,w,h)=>{ g.fillStyle='#2b6cb0'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font='900 60px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText(`${k+1}층`,w/2,86); },scene,EX0-.012,b+2.5,70.4,-Math.PI/2,.2,false);
+    }
+    // 1F entrance hall: walls either side, shoe lockers, the school motto
+    W(xi0,CX1,0,ST-.2,83.8,84); W(xi0,CX1,0,ST-.2,94,94.2);
+    for(const [z0,z1] of [[84.1,85.6],[92.4,93.9]]){ slab(xi0,xi0+.4,0,1.5,z0+.1,z1,solid('#d8c3a0')); collideBox(xi0,xi0+.4,0,1.5,z0,z1);
+      for(let r=1;r<5;r++) slab(xi0+.38,xi0+.41,r*.3,r*.3+.02,z0+.1,z1,solid('#a8916c')); }
+    for(const z of [84.15,93.95]){ slab(xi0+.4,3.7,0,1.2,z-.1,z+.1,solid('#d8c3a0')); collideBox(xi0+.4,3.7,0,1.2,z-.15,z+.15); }
+    sign(3.2,.9,1280,360,(g,w,h)=>{ g.fillStyle='#fdf8ec'; g.fillRect(0,0,w,h); g.fillStyle='#2f6b3a'; g.font='900 92px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('꿈 · 감동 · 즐거움',w/2,150); g.fillStyle='#2f6fd6'; g.font='800 64px "Noto Sans KR", sans-serif'; g.fillText('행복한 관평배움터',w/2,260); },scene,EX0-.012,2.45,86.9,-Math.PI/2,.1,false);
+    sign(1.4,.4,560,160,(g,w,h)=>{ g.fillStyle='#2b6cb0'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font='900 72px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('중앙현관',w/2,108); },scene,S.X0-.02,3.05,88,-Math.PI/2,.2,false);
+    sign(2.4,.8,960,320,(g,w,h)=>{ g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.fillStyle='#1d2b3a'; g.font='900 56px "Noto Sans KR", sans-serif'; g.fillText('본관 안내',40,76);
+      g.font='700 40px "Noto Sans KR", sans-serif'; [['3층','5학년 · 6학년 교실'],['2층','3학년 · 4학년 교실'],['1층','1학년 · 2학년 교실 · 교무실']].forEach(([a,t],i)=>{ g.fillStyle='#2b6cb0'; g.fillText(a,40,150+i*60); g.fillStyle='#333'; g.fillText(t,150,150+i*60); }); },scene,1.2,1.95,84.012,0,.1,false);
+
+    /* desks and chairs: instanced, one set for the whole building */
+    const boxesGeo=list=>{ const pos=[],nor=[],uv=[],idx=[]; let off=0;
+      for(const [w,h,d,x,y,z] of list){ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); uv.push(...g.attributes.uv.array); for(const i of g.index.array) idx.push(i+off); off+=g.attributes.position.count; }
+      const G=new THREE.BufferGeometry(); G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); G.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); G.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); G.setIndex(idx); return G; };
+    const DH=.7;   // reference desk height; each grade scales it
+    const gTop=boxesGeo([[.55,.025,.42,0,DH,0]]);
+    const gFrame=boxesGeo([[.03,DH-.012,.03,-.25,(DH-.012)/2,-.18],[.03,DH-.012,.03,.25,(DH-.012)/2,-.18],[.03,DH-.012,.03,-.25,(DH-.012)/2,.18],[.03,DH-.012,.03,.25,(DH-.012)/2,.18],
+      [.5,.012,.38,0,DH-.125,0],[.012,.11,.38,-.245,DH-.07,0],[.012,.11,.38,.245,DH-.07,0],[.5,.11,.012,0,DH-.07,-.19],[.5,.025,.025,0,.12,-.18]]);
+    const SH=.43, gSeat=boxesGeo([[.38,.03,.36,0,SH,.42],[.38,.24,.022,0,SH+.33,.6]]);
+    const gChairF=boxesGeo([[.022,SH,.022,-.17,SH/2,.26],[.022,SH,.022,.17,SH/2,.26],[.022,SH+.45,.022,-.17,(SH+.45)/2,.59],[.022,SH+.45,.022,.17,(SH+.45)/2,.59]]);
+    const deskList=[];   // {x,z,ry,sy,base}
+
+    /* textbooks: per room, one instanced mesh per subject; covers printed with the subject and grade */
+    const tbGeo=new THREE.BoxGeometry(.19,.26,.014);
+    const pageM=new THREE.MeshStandardMaterial({color:0xf6f3ea,roughness:.8}), tbMats=new Map();
+    const tbMat=(subject,grade)=>{ const k=subject+grade; if(tbMats.has(k)) return tbMats.get(k);
+      const col=TEXTBOOKS.META[subject].color;
+      const cover=new THREE.MeshStandardMaterial({roughness:.55,map:ctex(152,208,(g,w,h)=>{ g.fillStyle=col; g.fillRect(0,0,w,h); g.fillStyle='rgba(255,255,255,.18)'; g.beginPath(); g.arc(w-10,40,62,0,7); g.fill();
+        g.fillStyle='#fff'; g.fillRect(14,96,w-28,56); g.fillStyle=col; g.textAlign='center'; g.font=`900 ${subject.length>2?20:28}px "Noto Sans KR", sans-serif`; g.fillText(subject,w/2,127); g.font='700 16px "Noto Sans KR", sans-serif'; g.fillText(`${grade}-2`,w/2,146);
+        g.fillStyle='rgba(255,255,255,.85)'; g.font='700 12px "Noto Sans KR", sans-serif'; g.fillText('관평초등학교',w/2,h-16); })});
+      const spine=new THREE.MeshStandardMaterial({color:lin(col),roughness:.55});
+      const m=[spine,spine,pageM,pageM,cover,cover]; tbMats.set(k,m); return m; };
+    const _q=new THREE.Quaternion(), _e=new THREE.Euler(), _s=new THREE.Vector3(1,1,1), _p=new THREE.Vector3(), mtx=(x,y,z,rx,ry)=>{ _e.set(rx,ry,0,'YXZ'); _q.setFromEuler(_e); return new THREE.Matrix4().compose(_p.set(x,y,z),_q,_s); };
+    school.mtx=mtx;
+
+    /* the twelve classes: each its own layout, colours, boards and wall art */
+    const CLASSES=[
+      {g:1,c:1,lay:'groups', acc:'#f2a65a', curtain:'#f6d77a', motto:'친구와 사이좋게 지내요', art:'drawings', slide:['국어','인물의 마음을 짐작해요','토끼는 왜 얼굴이 빨개졌을까?'], tt:['국어','수학','즐거운 생활','국어','창체']},
+      {g:1,c:2,lay:'pairs',  acc:'#7cc4e8', curtain:'#a9d8f0', motto:'바르게 앉고 바르게 말해요', art:'snow', slide:['수학','100까지의 수','10개씩 묶음 6개와 낱개 3개 = 63'], tt:['수학','국어','바른 생활','슬기로운 생활','국어']},
+      {g:2,c:1,lay:'singles',acc:'#9ed07e', curtain:'#cdeab8', motto:'고운 말 바른 행동', art:'tree', slide:['수학','곱셈구구','7 × 8 = 56   8 × 7 = 56'], tt:['국어','수학','수학','즐거운 생활','창체']},
+      {g:2,c:2,lay:'groups', acc:'#f08fb0', curtain:'#f7c6d6', motto:'스스로 하는 어린이', art:'lanterns', slide:['국어','칭찬하는 말을 주고받아요','"하늘 색을 여러 가지로 칠해서 멋져!"'], tt:['국어','국어','수학','슬기로운 생활','바른 생활']},
+      {g:3,c:1,lay:'pairs',  acc:'#ffd166', curtain:'#ffe7a3', motto:'책을 사랑하는 우리 반', art:'stars', slide:['과학','소리의 성질','큰 소리 = 세게 떨릴 때   높은 소리 = 빠르게 떨릴 때'], tt:['과학','국어','수학','영어','체육','음악']},
+      {g:3,c:2,lay:'groups', acc:'#8fb8ff', curtain:'#c3d8ff', motto:'꿈을 키우는 3학년 2반', art:'drawings', slide:['사회','시대마다 다른 삶의 모습','맷돌 → 믹서   다듬잇돌 → 다리미'], tt:['사회','수학','국어','미술','미술','도덕']},
+      {g:4,c:1,lay:'singles',acc:'#b7a1e8', curtain:'#dcd0f5', motto:'서로 돕는 4학년 1반', art:'snow', slide:['수학','꺾은선그래프','9시 18℃ → 10시 20℃ → 11시 23℃ → 12시 24℃'], tt:['수학','국어','과학','사회','체육','영어']},
+      {g:4,c:2,lay:'pairs',  acc:'#7fd1b9', curtain:'#bfe9dc', motto:'실수해도 괜찮아, 다시 해 보자', art:'tree', slide:['과학','화산과 지진','지진이 나면 책상 아래로! 흔들림이 멈추면 넓은 곳으로'], tt:['과학','과학','국어','수학','음악','창체']},
+      {g:5,c:1,lay:'pairs',  acc:'#5fb3d9', curtain:'#b5dcef', motto:'생각하고, 말하고, 함께해요', art:'lanterns', slide:['과학','생물과 환경','탄소를 잡아라 — 바다숲 가꾸기 주목'], tt:['과학','국어','수학','실과','영어','체육']},
+      {g:5,c:2,lay:'groups', acc:'#ef8354', curtain:'#f7c3a8', motto:'함께 성장하는 5학년 2반', art:'stars', slide:['수학','합동과 대칭','포개었을 때 완전히 겹치면 합동!'], tt:['수학','사회','국어','과학','실과','실과']},
+      {g:6,c:1,lay:'singles',acc:'#6c8ebf', curtain:'#bccbe2', motto:'멋진 졸업을 향해', art:'drawings', slide:['영어','Lesson 5. What Do You Think?',"I think ~.   I don't think so."], tt:['영어','국어','수학','사회','과학','체육']},
+      {g:6,c:2,lay:'pairs',  acc:'#c77dba', curtain:'#e6c3df', motto:'마지막까지 최선을 다하자', art:'snow', slide:['사회','통일 한국의 미래와 지구촌의 평화','지구촌 문제, 우리가 함께 해결해요'], tt:['사회','수학','국어','영어','실과','창체']},
+    ];
+    const chalk=(g,t,x,y,size=34,c='#f4f6f0')=>{ g.fillStyle=c; g.font=`700 ${size}px "Nanum Pen Script","Noto Sans KR", sans-serif`; g.fillText(t,x,y); };
+    const greenBoard=(draw)=>ctex(520,440,(g,w,h)=>{ g.fillStyle='#2f5b46'; g.fillRect(0,0,w,h); for(let i=0;i<400;i++){ g.fillStyle=`rgba(255,255,255,${Math.random()*.04})`; g.fillRect(Math.random()*w,Math.random()*h,30*Math.random(),2); } g.strokeStyle='#b8925c'; g.lineWidth=16; g.strokeRect(0,0,w,h); draw(g,w,h); });
+
+    CLASSES.forEach((C,ci)=>{
+      const k=(C.g-1)>>1, slot=((C.g-1)&1)*2+(C.c-1), b=k*ST, [z0,z1]=ROOMZ[slot], L=z1-z0, X0=EW, Wd=xi1-EW, top=b+ST-.2;
+      const room={k,z0,z1,C,label:`${C.g}학년 ${C.c}반 교실`, sets:[]}; school.rooms.push(room);
+      const accent=lin(C.acc);
+      // floor, lights, ceiling lamps
+      const fp=plane(Wd,L,woodFloor,X0+Wd/2,b+.006,(z0+z1)/2,0,-Math.PI/2);
+      school.lights[k].push({p:new THREE.Vector3(X0+Wd/2,b+2.75,z0+L/2),k:1.25,d:11,dc:1.3,c:new THREE.Color(0xfffaf0)});
+      for(const dx of [1.5,4.4]) for(const dz of [2.2,4.5,6.8]) plane(.6,1.2,lampM,X0+dx,top-.006,z0+dz,0,Math.PI/2);
+      // the window wall: three big windows with the class's curtains and paper crafts hanging along the top
+      const winTex=ctex(1024,420,(g,w,h)=>{ g.fillStyle='#f1ede2'; g.fillRect(0,0,w,h);
+        for(let i=0;i<3;i++){ const x=40+i*330, y=60, ww=300, hh=300; const sky=g.createLinearGradient(0,y,0,y+hh); sky.addColorStop(0,'#9fcbea'); sky.addColorStop(1,'#e3f1fa'); g.fillStyle=sky; g.fillRect(x,y,ww,hh);
+          g.fillStyle='#6f9a5b'; for(let t=0;t<6;t++){ g.beginPath(); g.arc(x+20+t*55,y+hh-20,30+((t*37+ci*11)%20),0,7); g.fill(); }
+          g.strokeStyle='#d9a441'; g.lineWidth=10; g.strokeRect(x,y,ww,hh); g.beginPath(); g.moveTo(x+ww/2,y); g.lineTo(x+ww/2,y+hh); g.moveTo(x,y+90); g.lineTo(x+ww,y+90); g.stroke();
+          g.fillStyle=C.curtain; g.fillRect(x-14,y-10,34,hh+20); g.fillRect(x+ww-20,y-10,34,hh+20); }
+        g.strokeStyle='rgba(60,60,60,.5)'; g.lineWidth=2; g.beginPath(); g.moveTo(0,42); g.lineTo(w,42); g.stroke();
+        for(let x=30;x<w;x+=58){ g.beginPath(); g.moveTo(x,42); g.lineTo(x,60); g.stroke();
+          if(C.art==='lanterns'){ g.fillStyle=['#d8344b','#2f6fd6','#f2b134','#2e9e66'][(x/58|0)%4]; g.beginPath(); g.moveTo(x,60); g.lineTo(x+16,86); g.lineTo(x,112); g.lineTo(x-16,86); g.fill(); g.fillStyle='#fff'; g.fillRect(x-2,80,4,12); }
+          else if(C.art==='snow'){ g.strokeStyle='#fff'; g.lineWidth=3; for(let a=0;a<6;a++){ g.beginPath(); g.moveTo(x,84); g.lineTo(x+Math.cos(a)*16,84+Math.sin(a)*16); g.stroke(); } g.strokeStyle='rgba(60,60,60,.5)'; g.lineWidth=2; }
+          else if(C.art==='stars'){ g.fillStyle=['#ffd43b','#ff922b','#74c0fc'][(x/58|0)%3]; g.beginPath(); for(let i=0;i<10;i++){ const r=i%2?7:16, a=-Math.PI/2+i*Math.PI/5; g.lineTo(x+Math.cos(a)*r,80+Math.sin(a)*r); } g.fill(); }
+          else { g.fillStyle=['#ff8787','#ffd43b','#69db7c','#74c0fc'][(x/58|0)%4]; g.fillRect(x-14,60,28,34); g.fillStyle='#fff'; g.fillRect(x-10,64,20,20); } } });
+      plane(L-.1,(ST-.2)*.98,new THREE.MeshStandardMaterial({map:winTex,roughness:.7,emissive:0xffffff,emissiveMap:winTex,emissiveIntensity:.35}),xi1-.012,b+(ST-.2)/2,(z0+z1)/2,-Math.PI/2);
+      // the front: white cabinets, two green boards either side of the screen, a clock
+      slab(X0+.15,xi1-.15,b,b+.82,z0,z0+.45,cabW); collideBox(X0+.15,xi1-.15,b,b+.85,z0,z0+.45);
+      for(let x=X0+.6;x<xi1-.3;x+=.62) slab(x,x+.01,b+.08,b+.78,z0+.449,z0+.455,solid('#d6d6d0'));
+      const leftB=greenBoard((g,w,h)=>{ chalk(g,dateStr,30,60,40); chalk(g,'오늘의 할 일',30,130,34,'#ffe066'); ['1. 교과서 챙기기','2. 사물함 정리하기','3. 독서록 쓰기','4. 알림장 확인'].forEach((t,i)=>chalk(g,t,40,185+i*52,30)); chalk(g,`주번: ${(ci*7)%24+1}번, ${(ci*7+5)%24+1}번`,30,h-36,28,'#a5d8ff'); });
+      const rightB=greenBoard((g,w,h)=>{ chalk(g,'수요일 시간표',30,60,36,'#ffe066'); C.tt.forEach((t,i)=>chalk(g,`${i+1}교시  ${t}`,40,120+i*48,30)); chalk(g,`급훈: ${C.motto}`,30,h-36,24,'#ffc9c9'); });
+      plane(1.35,1.15,new THREE.MeshStandardMaterial({map:leftB,roughness:.9}),X0+1.05,b+1.62,z0+.03);
+      plane(1.35,1.15,new THREE.MeshStandardMaterial({map:rightB,roughness:.9}),xi1-1.05,b+1.62,z0+.03);
+      const tv=ctex(640,360,(g,w,h)=>{ const grd=g.createLinearGradient(0,0,w,h); grd.addColorStop(0,'#eaf6ff'); grd.addColorStop(1,C.acc); g.fillStyle=grd; g.fillRect(0,0,w,h);
+        g.fillStyle='rgba(255,255,255,.92)'; g.beginPath(); (g.roundRect?g.roundRect(30,40,w-60,h-110,18):g.rect(30,40,w-60,h-110)); g.fill();
+        g.fillStyle=C.acc; g.font='900 28px "Noto Sans KR", sans-serif'; g.fillText(`${C.slide[0]} ${C.g}-2`,56,90);
+        g.fillStyle='#1d2b3a'; g.font='900 38px "Noto Sans KR", sans-serif'; g.fillText(C.slide[1],56,150,w-112);
+        g.fillStyle='#3a4450'; g.font='500 24px "Noto Sans KR", sans-serif'; g.fillText(C.slide[2],56,210,w-112);
+        g.fillStyle='#1d2b3a'; g.fillRect(0,h-48,w,48); g.fillStyle='#fff'; g.font='700 20px "Noto Sans KR", sans-serif'; g.fillText(`${C.g}학년 ${C.c}반 · ${dateStr}`,24,h-17); });
+      slab(X0+Wd/2-1.18,X0+Wd/2+1.18,b+1.0,b+2.36,z0,z0+.05,solid('#16181c'));
+      plane(2.24,1.26,new THREE.MeshStandardMaterial({map:tv,emissive:0xffffff,emissiveMap:tv,emissiveIntensity:.55,roughness:.3}),X0+Wd/2,b+1.68,z0+.052);
+      { const cl=ctex(128,128,(g,w,h)=>{ g.fillStyle='#fff'; g.beginPath(); g.arc(64,64,62,0,7); g.fill(); g.strokeStyle='#333'; g.lineWidth=5; g.stroke(); g.fillStyle='#333'; for(let i=0;i<12;i++){ const a=i/12*Math.PI*2; g.fillRect(64+Math.sin(a)*50-2,64-Math.cos(a)*50-2,4,4); } g.lineWidth=5; g.beginPath(); g.moveTo(64,64); g.lineTo(64+30,64-12); g.moveTo(64,64); g.lineTo(64-8,64-44); g.stroke(); });
+        plane(.36,.36,new THREE.MeshStandardMaterial({map:cl,roughness:.5}),X0+Wd/2,b+2.62,z0+.03); }
+      slab(X0+.15,xi1-.15,b+2.42,b+2.5,z0,z0+.04,new THREE.MeshStandardMaterial({color:accent,roughness:.6}));
+      // the teacher's desk by the windows, with a monitor
+      { const tx=xi1-1.05, tz=z0+1.15; slab(tx-.6,tx+.6,b+.7,b+.74,tz-.35,tz+.35,oakDark); slab(tx-.58,tx+.58,b,b+.7,tz-.33,tz-.3,solid('#8d6a43')); for(const sx of [-.56,.56]) slab(tx+sx-.02,tx+sx+.02,b,b+.7,tz-.33,tz+.33,solid('#8d6a43'));
+        collideBox(tx-.6,tx+.6,b,b+.75,tz-.35,tz+.35);
+        slab(tx-.25,tx+.25,b+.86,b+1.14,tz-.2,tz-.17,solid('#16181c')); slab(tx-.03,tx+.03,b+.74,b+.86,tz-.2,tz-.17,solid('#16181c'));
+        plane(.46,.26,new THREE.MeshStandardMaterial({color:lin(C.acc),emissive:lin(C.acc),emissiveIntensity:.6}),tx,b+1.0,tz-.205,Math.PI);
+        sign(.3,.09,180,54,(g,w,h)=>{ g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.fillStyle='#333'; g.font='800 30px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('선생님',w/2,40); },scene,tx,b+.79,tz+.355,0,0,false); }
+      // pupils' desks, in the class's own arrangement
+      const sy=[.88,.88,.94,.94,1,1][C.g-1], pos=[];
+      const PX=[1.05,2.975,4.9];
+      if(C.lay==='pairs'){ for(let r=0;r<4;r++) for(const cx of PX) for(const d of [-.28,.28]) pos.push([cx+d,2.45+r*1.1,0]); }
+      else if(C.lay==='singles'){ for(let r=0;r<6;r++) for(let c=0;c<4;c++) pos.push([.95+c*1.35,2.2+r*.95,0]); }
+      else { for(const gz of [3.1,5.9]) for(const cx of PX) for(const [dx,dz,ry] of [[-.28,-.21,Math.PI],[.28,-.21,Math.PI],[-.28,.21,0],[.28,.21,0]]) pos.push([cx+dx,gz+dz,ry]); }
+      const desks=pos.slice(0,24).map(([rx,rz,ry],s)=>{ const x=X0+rx, z=z0+rz; deskList.push({x,z,ry,sy,b});
+        const zs = ry ? [z-.62,z+.23] : [z-.23,z+.62]; collideBox(x-.3,x+.3,b,b+DH*sy+.03,zs[0],zs[1]);
+        // the chair is a seat
+        const f=ry?-1:1, seat={x, y:b, z:z+.42*f, yaw:ry, eye:1.05*sy+.05, name:`${C.g}학년 ${C.c}반 ${s+1}번 자리`, standX:x+.45, standZ:z+.42*f};
+        const px=new THREE.Mesh(new THREE.BoxGeometry(.42,.5,.42),new THREE.MeshBasicMaterial()); px.position.set(x,b+SH*sy-.05,z+.45*f); px.visible=false; px.userData.seat=seat; scene.add(px);
+        seats.push(seat); seatMeshes.push(px); school.keep.push(px);
+        return {x,z,ry,s,top:b+DH*sy+.0125,drawerY:b+(DH-.118)*sy}; });
+      room.desks=desks;
+      // the lockers along the back wall: 8 × 3 numbered cubbies
+      const LX0=X0+.25, LX1=xi1-.2, CW=(LX1-LX0)/8, LZ0=z1-.44, LH=1.22, RHt=(LH-.1)/3;
+      slab(LX0-.03,LX1+.03,b,b+.08,LZ0,z1,solid('#8a6a45')); slab(LX0-.03,LX1+.03,b+LH,b+LH+.03,LZ0-.02,z1,oak); slab(LX0-.03,LX1+.03,b+.08,b+LH,z1-.03,z1,oakDark);
+      for(let r=0;r<=3;r++) slab(LX0,LX1,b+.08+r*RHt-.012,b+.08+r*RHt+.008,LZ0,z1-.03,oak);
+      for(let c=0;c<=8;c++) slab(LX0+c*CW-.012,LX0+c*CW+.012,b+.08,b+LH,LZ0,z1-.03,oak);
+      collideBox(LX0-.05,LX1+.05,b,b+LH+.03,LZ0-.02,z1);
+      sign(LX1-LX0,LH-.08,1024,224,(g,w,h)=>{ g.clearRect(0,0,w,h); for(let r=0;r<3;r++) for(let c=0;c<8;c++){ const n=r*8+c+1, x=c*w/8+8, y=r*(h/3)+6; g.fillStyle='#fffdf5'; g.fillRect(x,y,34,20); g.fillStyle='#333'; g.font='800 16px sans-serif'; g.fillText(String(n),x+5,y+16); } },scene,(LX0+LX1)/2,b+.08+(LH-.08)/2,LZ0-.004,Math.PI,0,false,true);
+      const cubby=s=>{ const r=2-Math.floor(s/8), c=s%8; return {x:LX0+c*CW+CW/2, y:b+.08+r*RHt+.008, z:(LZ0+z1-.03)/2}; };
+      // the bulletin board above the lockers
+      const artTex=ctex(1024,300,(g,w,h)=>{ g.fillStyle='#d8b07a'; g.fillRect(0,0,w,h); for(let i=0;i<1200;i++){ g.fillStyle=`rgba(90,60,30,${Math.random()*.25})`; g.fillRect(Math.random()*w,Math.random()*h,2,2); }
+        g.fillStyle=C.acc; g.fillRect(0,0,w,46); g.fillStyle='#fff'; g.font='900 30px "Noto Sans KR", sans-serif'; g.fillText(`${C.g}학년 ${C.c}반 작품 게시판 · ${C.motto}`,20,33);
+        for(let i=0;i<9;i++){ const x=18+i*112, y=64; g.fillStyle='#fff'; g.fillRect(x,y,100,130+(i%2)*40); const hue=(i*47+ci*29)%360;
+          if(C.art==='drawings'||C.art==='lanterns'){ g.fillStyle=`hsl(${hue},70%,62%)`; g.beginPath(); g.arc(x+50,y+60,28,0,7); g.fill(); g.fillStyle=`hsl(${(hue+120)%360},55%,45%)`; g.fillRect(x+10,y+100,80,20); }
+          else if(C.art==='snow'){ g.fillStyle='#e7f5ff'; g.fillRect(x+4,y+4,92,122); g.fillStyle='#fff'; g.beginPath(); g.arc(x+50,y+88,26,0,7); g.arc(x+50,y+50,18,0,7); g.fill(); g.fillStyle='#ff6b6b'; g.fillRect(x+40,y+30,20,6); }
+          else if(C.art==='tree'){ g.fillStyle='#8d5a2b'; g.fillRect(x+44,y+70,12,50); g.fillStyle=`hsl(${100+i*8},55%,45%)`; g.beginPath(); g.arc(x+50,y+55,34,0,7); g.fill(); }
+          else { g.fillStyle=`hsl(${hue},80%,60%)`; g.beginPath(); for(let j=0;j<10;j++){ const rr=j%2?14:34, a=-Math.PI/2+j*Math.PI/5; g.lineTo(x+50+Math.cos(a)*rr,y+64+Math.sin(a)*rr); } g.fill(); }
+          g.fillStyle='#555'; g.font='600 13px "Noto Sans KR", sans-serif'; g.fillText(`${i*2+1+ci%3}번`,x+6,y+(i%2?162:122)); g.fillStyle='#e03131'; g.beginPath(); g.arc(x+50,y+4,5,0,7); g.fill(); } });
+      plane(Wd-.5,1.0,new THREE.MeshStandardMaterial({map:artTex,roughness:.85}),X0+Wd/2,b+1.9,z1-.02,Math.PI);
+      // corridor-side wall inside: hooks for bags and a 알림 board
+      slab(EW,EW+.04,b+1.25,b+1.3,z0+2.2,z1-2.0,oak);
+      sign(1.6,.9,640,360,(g,w,h)=>{ g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.fillStyle=C.acc; g.fillRect(0,0,w,64); g.fillStyle='#fff'; g.font='900 36px "Noto Sans KR", sans-serif'; g.fillText('우리 반 약속',24,46);
+        g.fillStyle='#333'; g.font='500 28px "Noto Sans KR", sans-serif'; ['· 교과서는 서랍과 사물함에','· 복도에서는 사뿐사뿐','· 친구 말 끝까지 듣기','· 고운 말 쓰기'].forEach((t,i)=>g.fillText(t,28,118+i*58)); },scene,EW+.012,b+1.9,z0+4.4,Math.PI/2,0,false);
+      // the class plate over the front door, both ways along the corridor
+      for(const ry of [0,Math.PI]) sign(.62,.22,248,88,(g,w,h)=>{ g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.fillStyle=C.acc; g.fillRect(0,0,16,h); g.fillStyle='#1d2b3a'; g.font='900 44px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText(`${C.g}-${C.c}`,w/2+8,62); },scene,EX0-.34,b+2.42,z0+1.0+(ry?-.006:.006),ry,0,false);
+      // slid-open door leaves beside each doorway, on the corridor side
+      for(const dz of [z0+.5,z1-1.6]){ slab(EX0-.05,EX0-.01,b,b+2.2,dz-.98,dz+.02,solid('#c8a173')); slab(EX0-.06,EX0-.05,b+1.3,b+1.9,dz-.85,dz-.15,new THREE.MeshStandardMaterial({color:0xcfe3ee,roughness:.2})); }
+
+      // textbooks: half in the desk drawer, half in the locker cubby, a different half for each pupil
+      const subjects=TEXTBOOKS.SUBJECTS[C.g];
+      const inDrawer=(s,i)=>(i+s)%2===0;
+      subjects.forEach((subject,i)=>{
+        const im=new THREE.InstancedMesh(tbGeo,tbMat(subject,C.g),desks.length); im.frustumCulled=false;
+        const items=desks.map((d,s)=>{ let m, where;
+          if(inDrawer(s,i)){ const n=subjects.filter((_,j)=>j<i && inDrawer(s,j)).length, f=d.ry?-1:1; m=mtx(d.x+(n%2?.02:-.02), d.drawerY+.008+n*.016, d.z+.02*f, -Math.PI/2, d.ry+(n%2?.06:-.04)); where='서랍'; }
+          else { const n=subjects.filter((_,j)=>j<i && !inDrawer(s,j)).length, cb=cubby(s); m=mtx(cb.x-.12+n*.05, cb.y+.13, cb.z+.02, 0, Math.PI/2+(n%2?.04:-.03)); where='사물함'; }
+          im.setMatrixAt(s,m); return {s, home:m, where, onDesk:false}; });
+        im.instanceMatrix.needsUpdate=true; scene.add(im);
+        const set={im, room, subject, grade:C.g, items}; room.sets.push(set); school.tbSets.push(set);
+      });
+      zones.push({x0:X0,x1:xi1,z0,z1,label:room.label,school:k});
+    });
+    // instanced desks and chairs for every room
+    { const n=deskList.length, mk=(geo,m)=>{ const im=new THREE.InstancedMesh(geo,m,n); im.frustumCulled=false; scene.add(im); return im; };
+      const top=mk(gTop,new THREE.MeshStandardMaterial({color:lin('#d7b27e'),roughness:.5})), frame=mk(gFrame,metal), seat=mk(gSeat,oak), cf=mk(gChairF,metal);
+      school.inst=[top,frame,seat,cf];
+      deskList.forEach((d,i)=>{ _e.set(0,d.ry,0); _q.setFromEuler(_e); const m=new THREE.Matrix4().compose(_p.set(d.x,d.b,d.z),_q,new THREE.Vector3(1,d.sy,1)); for(const im of [top,frame,seat,cf]) im.setMatrixAt(i,m); }); }
+    zones.push({x0:CX1,x1:EX0,z0:zi0,z1:zi1,label:'복도',school:-1},{x0:EW,x1:xi1,z0:zi0,z1:SZ,label:'계단',school:-1},{x0:xi0,x1:CX1,z0:84,z1:94,label:'중앙현관',school:-1});
+  }
+  // which storey of the school is (x,y,z) in? 4+storey inside the main building, -1 outside it
+  school.floorAt=(x,y,z)=>{ const B=school.box; return (x>SCH.X0 && x<SCH.X1 && z>SCH.Z0 && z<SCH.Z1) ? 4+Math.max(0,Math.min(2,Math.floor((y+.6)/SCH.ST))) : -1; };
+  school.zoneAt=(x,y,z)=>{ const f=school.floorAt(x,y,z); if(f<0) return z>SCH.WALL ? '대전관평초등학교' : z>SCH.ROAD1 ? '관평초등학교 앞' : null;
+    const k=f-4, zn=zones.find(q=>q.school!==undefined && (q.school===k||q.school===-1) && x>q.x0&&x<q.x1&&z>q.z0&&z<q.z1);
+    return `관평초 본관 ${k+1}층${zn?' · '+zn.label:''}`; };
+  // textbook picking: only the room you are standing in is tested
+  const _tbHits=[];
+  school.pick=(rayc)=>{ const f=school.floorAt(player.x,player.y,player.z); if(f<0) return null; const k=f-4;
+    const room=school.rooms.find(r=>r.k===k && player.z>r.z0-.3 && player.z<r.z1+.3 && player.x>school.box.EW-1.2); if(!room) return null;
+    let best=null; for(const set of room.sets){ _tbHits.length=0; set.im.raycast(rayc,_tbHits); for(const h of _tbHits) if(!best || h.distance<best.dist) best={type:'tb',set,i:h.instanceId,dist:h.distance}; }
+    return best; };
+  school.bookOf=h=>TEXTBOOKS.make(h.set.subject,h.set.grade);
+  school.tip=h=>{ const it=h.set.items[h.i], b=school.bookOf(h); return [b.title, `${it.s+1}번 ${it.onDesk?'책상 위':it.where} · 클릭하여 펼치기 · 우클릭 ${it.onDesk?'제자리에 넣기':'책상에 올리기'}`]; };
+  // right-click: lay the book on its owner's desk, or put it back where it came from
+  school.toggleDesk=h=>{ const set=h.set, it=set.items[h.i], d=set.room.desks[it.s], key=set.room.label+'#'+it.s, b=school.bookOf(h);
+    if(it.onDesk){ it.onDesk=false; set.im.setMatrixAt(h.i,it.home); set.im.instanceMatrix.needsUpdate=true; school.deskTop.delete(key); toast(`「${b.title}」을(를) ${it.where}에 다시 넣었어요.`); mpAct('put'); return; }
+    const prev=school.deskTop.get(key); if(prev){ prev.it.onDesk=false; prev.set.im.setMatrixAt(prev.i,prev.it.home); prev.set.im.instanceMatrix.needsUpdate=true; }
+    it.onDesk=true; school.deskTop.set(key,{set,it,i:h.i});
+    set.im.setMatrixAt(h.i,school.mtx(d.x,d.top+.007,d.z,-Math.PI/2,d.ry)); set.im.instanceMatrix.needsUpdate=true;
+    toast(`「${b.title}」을(를) ${it.s+1}번 책상 위에 올렸어요. 클릭하면 펼쳐져요.`); mpAct('pick'); };
+
   const floorAtY=y=>y>=BH-.3?3:y>=F2-.6?2:y>=F1-.6?1:0;
   const decorSets=[];
   decor.forEach((arr,variant)=>{
@@ -3565,7 +3828,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   ceil.castShadow=true;
   for(const S of decorSets) S.im.castShadow=false;   // shelf books never see the sun; leaving them out keeps the shadow pass cheap
   // point lights: one fixed pool that moves to whichever floor is being drawn (the shader cost follows the pool size)
-  const lightSpecs=[[],[],[],[]];
+  const lightSpecs=[[],[],[],[],...school.lights];
   { const pls=[]; scene.traverse(o=>{ if(o.isPointLight) pls.push(o); });
     for(const L of pls){ lightSpecs[floorAtY(L.position.y)].push({p:L.position.clone(),k:L.intensity,d:L.distance,dc:L.decay,c:L.color.clone()}); L.parent.remove(L); } }
   const lightPool=[]; for(let i=0;i<Math.max(...lightSpecs.map(a=>a.length));i++){ const L=new THREE.PointLight(0xffffff,0,10,1.5); scene.add(L); lightPool.push(L); }
@@ -3587,7 +3850,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   { const keep=new Set(), mark=o=>{ if(o) o.traverse(c=>keep.add(c)); };
     [...doorLeaves,...innerLeaves,...door2Leaves,...hallLeaves.flat(),car,shutter.mesh,cctvScreens,camera,floor].forEach(mark);
     roomDoors.forEach(d=>mark(d.hinge)); ladders.forEach(L=>mark(L.g)); clockHands.forEach(mark);
-    for(const arr of [readable,actionMeshes,kiosks,occluders]) for(const m of arr) keep.add(m);
+    for(const arr of [readable,actionMeshes,kiosks,occluders,school.keep]) for(const m of arr) keep.add(m);
     // seats: one hidden pick box per chair stands in for the chair's meshes, so the chair can be merged
     const bb=new THREE.Box3(), tb=new THREE.Box3(), pickMat=new THREE.MeshBasicMaterial(), seatGroups=new Map();
     for(const m of seatMeshes){ if(keep.has(m)) continue; const g=m.parent; if(!seatGroups.has(g)) seatGroups.set(g,[]); seatGroups.get(g).push(m); }
@@ -3672,13 +3935,25 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   const player = {seat:null, ladder:null, x:0, y:0, z:RL+10.2, vy:0, yaw:.1, pitch:.01, vx:0, vz:0, bob:0, ground:true, camY:EYE, land:0};
   let doorAmt=0, doorTarget=0, doorCloseT=0, auto=null, innerAmt=0;
   const inXZ=(c,x,z,p)=> x>c.x0-p && x<c.x1+p && z>c.z0-p && z<c.z1+p;
+  // outdoors: the library forecourt, the zebra crossing, the far pavement, the school gate, the yard and the drive, and inside 관평초 본관
+  function outdoorOK(x,z,feet){
+    const r=RAD, S=SCH, inR=(x0,x1,z0,z1)=>x>x0+r && x<x1-r && z>z0+r && z<z1-r;
+    const inB = x>S.X0+S.T+r && x<S.X1-S.T-r && z>S.Z0+S.T+r && z<S.Z1-S.T-r;
+    if(feet>1.5) return inB && feet<3*S.ST-1;                       // upstairs: only inside the main building, 2F and 3F
+    if(Math.abs(x)<12.5 && z<RL+12.6) return true;                  // library forecourt
+    if(x>9.6+r && x<13.4-r && z<S.ROAD1+1) return true;             // zebra crossing
+    if(inR(-4.05,13.9,S.ROAD1+.35,S.WALL-.15)) return true;          // far pavement
+    if(x>-4.05+r && x<1.2-r && z>S.WALL-1 && z<S.WALL+1.3) return true;   // the open half of the gate
+    if((inR(-33,33,S.WALL+.9,S.Z0) || inR(S.BX1,S.X0,S.WALL+.9,S.Z1+6)) && !(x>S.BX0-r && x<S.BX1+r && z>S.BZ0-r && z<S.BZ0+26+r)) return true;   // yard and drive, not through the brick hall
+    if(x>S.X0-1.2 && x<S.X0+S.T+.6 && z>S.DZ0+.1+r && z<S.DZ1-.1-r) return true;   // the front door
+    return inB;
+  }
   function blocked(x,z,feet){
     const west = feet>F2-1.2 && ((z>BR_Z0+.3&&z<BR_Z1-.3&&x>BR_X1-.3&&x<=-RW+.3) || (x>ANX_X0+.3&&x<BR_X1+.3&&z>ANX_Z0+.3&&z<ANX_Z1-.3));   // footbridge and annex
-    if(feet>FL-1.2){ if((x<-RW+.3||x>RW-.3||z<-RL+.3||z>RL-.35) && !west) return true; }
-    else if(z>RL-.35){                     // the doorway and the porch outside
-      if(z<RL+FACADE_T+.35){ if(!(Math.abs(x)<LEAF_W-.2 && doorAmt>.8)) return true; }
-      else if(Math.abs(x)>12.5 || z>RL+12.6) return true;
-    } else if(x<-RW+.3||x>RW-.3||z<-RL+.3) return true;
+    if(z>=RL+FACADE_T+.35){ if(!outdoorOK(x,z,feet)) return true; }   // the forecourt, the crossing, the school
+    else if(feet>FL-1.2){ if((x<-RW+.3||x>RW-.3||z<-RL+.3||z>RL-.35) && !west) return true; }
+    else if(z>RL-.35){ if(!(Math.abs(x)<LEAF_W-.2 && doorAmt>.8)) return true; }   // the doorway
+    else if(x<-RW+.3||x>RW-.3||z<-RL+.3) return true;
     for(const c of colliders){ if(c.door && c.door.amt>.55) continue; if(inXZ(c,x,z,RAD) && c.y1>feet+STEP && c.y0<feet+HEAD) return true; }
     return false;
   }
@@ -3736,11 +4011,14 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       if(seat.sofa) seat = seat.sofa.slice().sort((a,b)=>Math.hypot(a.x-ch.point.x,a.z-ch.point.z)-Math.hypot(b.x-ch.point.x,b.z-ch.point.z))[0];
       best = {type:'c',seat,dist:ch.distance};
     }
+    const th = school.pick(ray);
+    if(th && th.dist<limit && (!best || th.dist<best.dist)) best = th;
     const dh = pickDecor(ray.ray, best ? best.dist : limit);
     return dh || best;
   }
   const bookCache = new Map();
   function bookFor(h){
+    if(h.type==='tb') return school.bookOf(h);
     if(h.type==='f') return h.mesh.userData.book;
     const key=h.v*1e6+h.i;
     if(!bookCache.has(key)){
@@ -3927,7 +4205,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   }
 
   function setHover(h){
-    const key = h ? (h.type==='f' ? 'f'+h.mesh.id : h.type==='k' ? 'k' : h.type==='a' ? 'a'+h.obj.id : h.type==='c' ? 'c'+seats.indexOf(h.seat) : 'd'+h.v+'_'+h.i) : null;
+    const key = h ? (h.type==='tb' ? 'tb'+h.set.im.id+'_'+h.i : h.type==='f' ? 'f'+h.mesh.id : h.type==='k' ? 'k' : h.type==='a' ? 'a'+h.obj.id : h.type==='c' ? 'c'+seats.indexOf(h.seat) : 'd'+h.v+'_'+h.i) : null;
     if((hovered&&hovered.key)===key) return;
     if(hovered){
       if(hovered.type==='f') hovered.mesh.userData.spine.emissive.setHex(0x000000);
@@ -3936,6 +4214,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     hovered = h ? Object.assign(h,{key}) : null;
     if(h && h.type==='c'){ $('tipTitle').textContent=h.seat.name; $('tipSub').textContent = carried ? `앉아서 「${carried.book.title}」 읽기` : '클릭하여 앉기'; }
     else if(h && h.type==='a'){ const [a,b]=h.obj.userData.tip(); $('tipTitle').textContent=a; $('tipSub').textContent=b; }
+    else if(h && h.type==='tb'){ const [a,b]=school.tip(h); $('tipTitle').textContent=a; $('tipSub').textContent=b; }
     else if(h && h.type==='k'){ $('tipTitle').textContent='도서 검색대'; $('tipSub').textContent=`${(BOOKS.length+LONG_BOOKS.length+decorSets.reduce((n,S)=>n+S.gen.length,0)).toLocaleString('ko-KR')}권 가운데 찾기 — 클릭하여 검색`; }
     else if(h){
       if(h.type==='f') h.mesh.userData.spine.emissive.setHex(0x2a2116);
@@ -3971,7 +4250,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   });
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('mousedown',e=>{
-    if(e.button===2){ e.preventDefault(); if(!started||reading||searchOpen) return; if(!locked) mouse.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); const h=pick(); if(h && (h.type==='f'||h.type==='d')) takeBook(h); return; }
+    if(e.button===2){ e.preventDefault(); if(!started||reading||searchOpen) return; if(!locked) mouse.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); const h=pick(); if(h && h.type==='tb'){ setHover(null); school.toggleDesk(h); return; } if(h && (h.type==='f'||h.type==='d')) takeBook(h); return; }
     if(e.button!==0||reading||!started) return;
     if(locked){ const h=pick(); if(h) activate(h); return; }
     dragging=true; moved=false; downX=lastX=e.clientX; downY=lastY=e.clientY;
@@ -4121,7 +4400,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       zoneT=0;
       let txt='';
       if(started){ const fl=floorOf(player.y), zn=zones.find(zz=>(zz.fl||0)===fl && player.x>zz.x0&&player.x<zz.x1&&player.z>zz.z0&&player.z<zz.z1); txt = zn ? zn.label : fl===3 ? '옥상' : fl ? `${fl+1}층` : (player.z>LOBBY_Z ? (player.x>LOBBY_X ? '로비 휴게 공간' : player.x<-LOBBY_X ? '수유실' : '로비') : player.z>13.6 ? '어린이자료실 입구' : ''); }
-      if(started && player.z>RL) txt='관평도서관 앞';
+      if(started && player.z>RL) txt=school.zoneAt(player.x,player.y,player.z)||'관평도서관 앞';
       const nl = started && (player.ladder || player.y<1 && ladders.find(L=>Math.abs(player.z-L.z)<1.2 && Math.abs(player.x-L.bottomX)<1.6));
       if(player.seat) txt = `${player.seat.name}에 앉아 있어요 · WASD로 일어나기${carried?' · R 읽기':''}`;
       else if(nl) txt = player.ladder ? '사다리 · W/S 오르내리기 · A/D 옆으로 밀기 · Space 뛰어내리기' : '이동식 사다리 · 마주 보고 W로 오르기';
@@ -4143,7 +4422,8 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       if(avg>1/38 && pr>.7){ renderer.setPixelRatio(Math.max(.7,pr-.15)); renderer.setSize(innerWidth,innerHeight,false); }
       else if(avg<1/57 && pr<PR_MAX){ renderer.setPixelRatio(Math.min(PR_MAX,pr+.1)); renderer.setSize(innerWidth,innerHeight,false); } }
     if(cctvMode){ const c=cctvCams[ccView]; if(c.fl===undefined) c.fl=floorAtY(c.cam.position.y+.2); showFloor(c.fl); c.cam.layers.set(0); c.cam.layers.enable(1); c.cam.layers.enable(2+c.fl); }
-    else showFloor(floorAtY(player.y+.1));
+    else { const sf=school.floorAt(player.x,player.y,player.z); showFloor(sf>=0?sf:floorAtY(player.y+.1)); }
+    { const near=player.z>SCH.WALL-14; if(near!==school.shown){ school.shown=near; for(const im of school.inst) im.visible=near; for(const t of school.tbSets) t.im.visible=near; } }
     if(cctvMode){
       ccTimeT+=dt; if(ccTimeT>.5){ ccTimeT=0; $('ccTime').textContent=new Date().toLocaleString('ko-KR',{hour12:false}); }
       const cc=cctvCams[ccView].cam; cc.aspect=innerWidth/innerHeight; cc.updateProjectionMatrix(); renderer.render(scene,cc);
