@@ -407,9 +407,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 <script src="bookgen.js"></script>
 <script src="textbooks.js?v=2026-12-17c"></script>
 <script src="exams.js?v=2026-12-17c"></script>
+<script src="schoolbooks.js?v=2026-12-17d"></script>
 <script>
 // GitHub Pages lets browsers reuse the page for 10 minutes: if a newer build is online, load it straight away
-const BUILD='2026-12-17c';
+const BUILD='2026-12-17d';
 (()=>{ try{ fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ const m=t.match(/const BUILD='([^']+)'/);
   if(m && m[1]!==BUILD && sessionStorage.getItem('gp-build')!==m[1]){ sessionStorage.setItem('gp-build',m[1]); location.replace(location.pathname+'?v='+m[1]); } }).catch(()=>{}); }catch(e){} })();
 /* ============================================================
@@ -4034,6 +4035,23 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
         for(const tz of [z0+3.4,z0+6.4]){ bx(-.8,1.0,b,b+.72,tz-.5,tz+.5,oak); for(const sx of [-.4,.4]){ chairAt(.1+sx,b,tz+.85,0,solid('#ffc078')); chairAt(.1+sx,b,tz-.85,Math.PI,solid('#ffc078')); } }
         for(const [x,z,c] of [[X1-.8,z0+8.5,'#ff8787'],[X1-1.5,z0+8.9,'#74c0fc']]){ const s=new THREE.Mesh(new THREE.SphereGeometry(.4,18,12),solid(c)); s.scale.set(1.1,.6,1.1); s.position.set(x,b+.24,z); scene.add(s); }
         poster(1.8,.5,(X0+X1)/2+.3,b+2.35,z0+.47,0,(g,w,h)=>{ g.fillStyle='#e6fcf5'; g.fillRect(0,0,w,h); g.fillStyle='#0b7285'; g.font='900 64px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('📚 책 읽는 도서실',w/2,104); });
+        // '새로 들어온 책': a face-out rack on the corridor wall; every book on it opens in the reader
+        { const rz0=z0+3.2, rz1=z0+7.6, rx=X1-.06;
+          slab(rx-.3,X1,b,b+.08,rz0,rz1,oak); slab(rx,X1,b,b+1.95,rz0,rz1,oak); for(const zz of [rz0,rz1-.04]) slab(rx-.3,X1,b,b+1.95,zz,zz+.04,oak);
+          const tiers=[.3,.75,1.2,1.65]; for(const ty of tiers){ slab(rx-.28,rx,b+ty-.02,b+ty,rz0,rz1,oak); slab(rx-.3,rx-.27,b+ty,b+ty+.06,rz0,rz1,oak); }
+          collideBox(rx-.32,X1,b,b+1.95,rz0,rz1);
+          poster(1.6,.34,rx-.012,b+2.15,(rz0+rz1)/2,-Math.PI/2,(g,w,h)=>{ g.fillStyle='#fff4e6'; g.fillRect(0,0,w,h); g.fillStyle='#d9480f'; g.font='900 56px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('✨ 새로 들어온 책',w/2,72); });
+          const list=typeof SCHOOL_BOOKS!=='undefined'?SCHOOL_BOOKS:[], edge=new THREE.MeshStandardMaterial({color:0xf3efe4,roughness:.9});
+          list.forEach((bk,i)=>{ const tier=tiers[3-Math.floor(i/3)], col=i%3, zc=rz0+.7+col*1.45;
+            const cover=new THREE.MeshStandardMaterial({roughness:.6,map:ctex(200,270,(g,w,h)=>{ g.fillStyle=bk.color; g.fillRect(0,0,w,h); g.fillStyle='rgba(255,255,255,.9)'; g.fillRect(14,34,w-28,118);
+              g.fillStyle='#1d2b3a'; g.textAlign='center'; let fs=30; g.font=`900 ${fs}px "Noto Sans KR", sans-serif`; const words=bk.title.split(' '), lines=[]; let ln='';
+              for(const wd of words){ const t=ln?ln+' '+wd:wd; if(g.measureText(t).width>w-44 && ln){ lines.push(ln); ln=wd; } else ln=t; } lines.push(ln);
+              lines.slice(0,3).forEach((t,k)=>g.fillText(t,w/2,78+k*36-(lines.length-1)*14,w-36));
+              g.fillStyle='#fff'; g.font='700 18px "Noto Sans KR", sans-serif'; g.fillText(bk.author,w/2,h-46,w-20); g.font='600 14px "Noto Sans KR", sans-serif'; g.fillStyle='rgba(255,255,255,.75)'; g.fillText(bk.genre+' · 관평초 도서실',w/2,h-20); })});
+            const spine=solid(bk.color), m=new THREE.Mesh(new THREE.BoxGeometry(.03,.36,.27),[edge,cover,edge,edge,spine,spine]);
+            m.position.set(rx-.1,b+tier+.18,zc); m.rotation.z=-.1; scene.add(m);
+            act(m,()=>[bk.title,`${bk.author} · ${bk.genre} · 클릭하여 읽기`],()=>{ mpAct('pick'); openBook(bk); }); });
+        }
       },
       '다목적실':(b,z0,z1)=>{
         floorPlane(b,z0,z1,woodFloor);
@@ -4290,7 +4308,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
         b.querySelectorAll('.os-tabs button').forEach(t=>t.onclick=()=>{ tab=t.dataset.t; b.querySelectorAll('.os-tabs button').forEach(x=>x.classList.toggle('on',x===t)); go(); });
         q.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing) go(); });
         b.querySelector('#osGo').onclick=go; setTimeout(()=>q.focus(),50);
-        const books=()=>[...(typeof BOOKS!=='undefined'?BOOKS:[]),...(typeof LONG_BOOKS!=='undefined'?LONG_BOOKS:[])];
+        const books=()=>[...(typeof SCHOOL_BOOKS!=='undefined'?SCHOOL_BOOKS:[]),...(typeof BOOKS!=='undefined'?BOOKS:[]),...(typeof LONG_BOOKS!=='undefined'?LONG_BOOKS:[])];
         async function go(){
           const s=q.value.trim(); if(!s){ res.innerHTML='<p class="os-dim">검색어를 넣어 주세요.</p>'; return; }
           const low=s.toLowerCase(), hit=t=>String(t||'').toLowerCase().includes(low);
