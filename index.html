@@ -319,6 +319,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 <div id="tip"><b id="tipTitle"></b><span id="tipSub"></span></div>
 <div id="legend"><div id="lgHead"><kbd>H</kbd> 조작법 <span id="lgState">보기</span></div><div id="lgBody" hidden>
   <div><kbd>W A S D</kbd> 걷기 · <kbd>Shift</kbd> 빠르게 · <kbd>Space</kbd> 점프</div>
+  <div><kbd>G</kbd> 저사양 모드 켜기/끄기 <span id="lgQ"></span></div>
   <div><kbd>좌클릭</kbd> 책 펼치기 · <kbd>← →</kbd> 넘기기 · <kbd>Esc</kbd> 덮기</div>
   <div><kbd>우클릭</kbd> 책 들기 · <kbd>R</kbd> 읽기 · <kbd>Q</kbd> 제자리에</div>
   <div>의자·벤치 클릭 앉기 · 사다리 마주 보고 <kbd>W</kbd> · <kbd>E</kbd> 문</div>
@@ -411,7 +412,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 <script src="schoolbooks-more.js?v=2026-12-17e"></script>
 <script>
 // GitHub Pages lets browsers reuse the page for 10 minutes: if a newer build is online, load it straight away
-const BUILD='2026-12-17e';
+const BUILD='2026-12-17f';
 (()=>{ try{ fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ const m=t.match(/const BUILD='([^']+)'/);
   if(m && m[1]!==BUILD && sessionStorage.getItem('gp-build')!==m[1]){ sessionStorage.setItem('gp-build',m[1]); location.replace(location.pathname+'?v='+m[1]); } }).catch(()=>{}); }catch(e){} })();
 /* ============================================================
@@ -527,6 +528,7 @@ addEventListener('keydown', e=>{
   if(e.code==='KeyM' && hooks.relook && !e.repeat && started) hooks.relook();
   if(e.code==='KeyV' && hooks.view && !e.repeat && started) hooks.view();
   if(/^Digit[1-4]$/.test(e.code) && hooks.elevPick && !e.repeat && started) hooks.elevPick(+e.code.slice(5)-1);
+  if(e.code==='KeyG' && !e.repeat && hooks.quality) hooks.quality();
   if(e.code==='KeyH' && !e.repeat){ const bd=$('lgBody'); bd.hidden=!bd.hidden; $('lgState').textContent=bd.hidden?'보기':'숨기기'; }
   if(e.code==='Space' && !e.repeat) jumpQueued = true;
   keys.add(e.code);
@@ -560,22 +562,26 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
 
   const canvas = $('c');
   let renderer;
-  try{ renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'}); }
+  // 저사양 모드: weak school PCs get no antialiasing, no shadows, fewer lights, a lower resolution and a shorter view.
+  // Chosen once per load (G switches and reloads); with no saved choice, a small CPU or little memory picks it.
+  const LOW = (()=>{ const v=localStorage.getItem('gwanpyeong-quality'); if(v==='low') return true; if(v==='high') return false;
+    return (navigator.hardwareConcurrency||8)<=4 || (navigator.deviceMemory||8)<=4; })();
+  try{ renderer = new THREE.WebGLRenderer({canvas, antialias:!LOW, powerPreference:'high-performance'}); }
   catch(e){ document.body.insertAdjacentHTML('beforeend','<div id="err">이 브라우저에서는 WebGL을 사용할 수 없습니다.</div>'); return; }
-  const PR_MAX=Math.min(devicePixelRatio,1.5);
+  const PR_MAX=Math.min(devicePixelRatio,LOW?1:1.5), PR_MIN=LOW?.55:.7;
   renderer.setPixelRatio(PR_MAX);
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .86;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // refreshed twice a second, not every frame
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc9d8e8);
-  scene.fog = new THREE.Fog(0xd6dfe7, 90, 700);
-  const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 1200);
+  scene.fog = new THREE.Fog(0xd6dfe7, LOW?60:90, LOW?380:700);
+  const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, LOW?420:1200);
   camera.rotation.order = 'YXZ';
 
   const RW = 13, RL = 24, RH = 3.3;   // half width, half length, ceiling height (metres)
@@ -2201,7 +2207,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   const MP_TOPIC='hcstarrypark/gwanpyeong-library-3d/v2/';
   const MP_BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
   mp.id=Math.random().toString(36).slice(2,10);
-  const mpClients=[];
+  const mpClients=[], mpSeen=new Map();   // topic → last payload, to drop the copy the second broker delivers
   async function mpJoin(){
     mpHud();
     let connect;
@@ -2216,7 +2222,8 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       mpClients.push(c);
       c.on('connect',()=>{ c.subscribe([MP_TOPIC+'st/+',MP_TOPIC+'dr']); mp.status='online'; mp.force=true; mpHud(); });
       c.on('message',(topic,payload)=>{
-        let d; try{ d=JSON.parse(String(payload)); }catch(e){ return; }
+        const raw=String(payload); if(mpSeen.get(topic)===raw) return; mpSeen.set(topic,raw); if(mpSeen.size>400) mpSeen.clear();
+        let d; try{ d=JSON.parse(raw); }catch(e){ return; }
         if(!d || typeof d.id!=='string' || d.id===mp.id) return;
         if(topic.endsWith('/dr')) mpDoorRecv(d);
         else if(d.bye) mpRemove(d.id);
@@ -2227,6 +2234,8 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     setTimeout(()=>{ if(!mpClients.some(c=>c.connected)){ mp.status='offline'; mpHud(); } },12000);
     addEventListener('pagehide',()=>{ for(const c of mpClients) try{ c.publish(MP_TOPIC+'st/'+mp.id,JSON.stringify({id:mp.id,bye:1})); c.end(); }catch(e){} });
   }
+  $('lgQ').textContent=LOW?'(지금: 저사양)':'(지금: 고화질)';
+  hooks.quality=()=>{ localStorage.setItem('gwanpyeong-quality',LOW?'high':'low'); toast(LOW?'고화질 모드로 바꾸는 중…':'저사양 모드로 바꾸는 중…'); setTimeout(()=>location.reload(),600); };
   hooks.rename=()=>{ if(!searchOpen && !reading) openIdent(false); };
   hooks.view=()=>{ if(reading||searchOpen) return; thirdPerson=!thirdPerson; if(thirdPerson) camera.layers.enable(1); else camera.layers.disable(1); toast(thirdPerson?'3인칭 시점 · V 키로 1인칭으로':'1인칭 시점'); };
   hooks.relook=()=>{
@@ -2242,26 +2251,36 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const st={x:+player.x.toFixed(2), y:+(player.y-(player.seat?.2:0)).toFixed(2), z:+player.z.toFixed(2), r:+player.yaw.toFixed(2), s:player.seat?1:0,
       n:mp.name, c:mp.color, l:mp.look, b:carried?safeColor(carried.book.color):'', rd:reading&&cur?safeColor(cur.color)||'#8a5bd1':'', e:mp.ev, k:mp.evk,
       lh:tools.held, pz:tools.pausing?1:0, sg:tools.signs.map(o=>o.a)};
-    if(school.tb.size) st.tb=school.tbList();
-    if(school.ex.size) st.ex=[...school.ex].map(([g,v])=>[g,v.s,v.on?1:0,v.t]);
-    if(school.rl.size) st.rl=[...school.rl].filter(e=>e[1].on||Date.now()-e[1].t<600000).map(([i,v])=>[i,v.on?1:0,v.t]);
-    if(school.bc.id) st.bc=[school.bc.id,school.bc.t];
-    const key=[st.x,st.y,st.z,st.r,st.s,st.b,st.rd,st.e,st.lh,st.pz,JSON.stringify(st.sg),school.tbVer,school.ver].join(',');
-    if(mp.force || key!==mp.last || now-mp.beatT>2000){ mp.force=false; mp.last=key; mp.beatT=now; try{ mp.send(st); }catch(e){} }
+    const shareVer=school.tbVer+'.'+school.ver, share = shareVer!==mp.shareVer || now-(mp.shareT||0)>3000;
+    const key=[st.x,st.y,st.z,st.r,st.s,st.b,st.rd,st.e,st.lh,st.pz,JSON.stringify(st.sg),shareVer].join(',');
+    // with many visitors, plain movement goes out 5 times a second instead of 10 (others smooth it anyway)
+    const gap = remotes.size>=12 ? 250 : remotes.size>=6 ? 180 : 100;
+    if(mp.force || (key!==mp.last && now-(mp.sentT||0)>=gap) || now-mp.beatT>2000){
+      if(share){ mp.shareVer=shareVer; mp.shareT=now;
+        if(school.tb.size) st.tb=school.tbList();
+        if(school.ex.size) st.ex=[...school.ex].map(([g,v])=>[g,v.s,v.on?1:0,v.t]);
+        if(school.rl.size) st.rl=[...school.rl].filter(e=>e[1].on||Date.now()-e[1].t<600000).map(([i,v])=>[i,v.on?1:0,v.t]);
+        if(school.bc.id) st.bc=[school.bc.id,school.bc.t]; }
+      mp.force=false; mp.last=key; mp.beatT=now; mp.sentT=now; try{ mp.send(st); }catch(e){} }
   },100);
   function mpUpdate(dt){
     myFig.g.position.set(player.x, player.y-(player.seat?.2:0), player.z); myFig.g.rotation.y=player.yaw;
     poseFigure(myFig,{sp:Math.hypot(player.vx,player.vz), seated:!!player.seat, carry:carried?safeColor(carried.book.color)||'#8a5bd1':'', read:reading&&cur?safeColor(cur.color)||'#8a5bd1':'', left:tools.held},dt);
+    // draw and animate only the nearest visitors (12, or 6 in 저사양 모드) within 45 m (30 m); the rest just keep moving invisibly
+    const viewAll=cctvMode||school.cc.on, cap=LOW?6:12, far=LOW?30:45;
+    if(remotes.size>cap || !viewAll){ const near=[...remotes.values()].map(r=>[r,Math.hypot(r.x-player.x,r.z-player.z)]).filter(a=>viewAll||a[1]<far).sort((a,b)=>a[1]-b[1]).slice(0,cap);
+      const keep=new Set(near.map(a=>a[0])); for(const r of remotes.values()) r.v.g.visible=keep.has(r); }
+    else for(const r of remotes.values()) r.v.g.visible=true;
     for(const [id,r] of remotes){
       const k=Math.min(1,dt*10), px=r.x, pz=r.z;
       r.x+=(r.tx-r.x)*k; r.y+=(r.ty-r.y)*k; r.z+=(r.tz-r.z)*k;
       let dr=r.tr-r.r; dr=Math.atan2(Math.sin(dr),Math.cos(dr)); r.r+=dr*k;
       const sp=Math.hypot(r.x-px,r.z-pz)/Math.max(dt,1e-3);
       r.v.g.position.set(r.x,r.y,r.z); r.v.g.rotation.y=r.r;
-      poseFigure(r.v,{sp, seated:r.seated, carry:r.carry, read:r.read, left:r.left},dt);
+      if(r.v.g.visible) poseFigure(r.v,{sp, seated:r.seated, carry:r.carry, read:r.read, left:r.left},dt);
     }
   }
-  let cctvMode=false, ccView=0, ccIdx=0, ccBoot=0, ccTimeT=0;
+  let cctvMode=false, ccView=0, ccIdx=0, ccBoot=0, ccTimeT=0, feedN=0, specsT=0, perfSlow=false, perfBad=0, perfHinted=false;
   function renderFeed(c){
     cctvScreens.visible=false;
     c.cam.aspect=1.6; c.cam.updateProjectionMatrix();
@@ -3675,7 +3694,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   for(const [x,z,k] of [[-7.5,12,.42],[7.5,12,.42],[0,5,.38],[-7.5,0,.42],[7.5,0,.42],[0,-7,.38],[-6,-18,.45],[5,-18,.45],[0,21,.42]]){ const L=new THREE.PointLight(0xfff2e2,k,11,1.5); L.position.set(x,RH-.4,z); scene.add(L); }
   const sun=new THREE.DirectionalLight(0xfff0d8,1.12);
   sun.target.position.set(2,0,6); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR,120); scene.add(sun.target); scene.add(sun);
-  sun.castShadow=true; sun.shadow.mapSize.set(4096,4096);
+  sun.castShadow=!LOW; sun.shadow.mapSize.set(4096,4096);
   Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:20,far:240}); sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias=-.0003; sun.shadow.normalBias=.04;
   const fill=new THREE.DirectionalLight(0xfff6ea,.2); fill.position.set(-6,12,14); scene.add(fill);
@@ -4575,7 +4594,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     school.bcFrame=dt=>{ const id=school.bcLive; if(!id) return; const P=PROGS[id], off=(now()-school.bc.t)/1000;
       if(off>P.dur){ school.bcLive=''; bcStop(); bcSwap(false); return; }
       if(bcGain) bcGain.gain.value=bcVol();
-      bcT+=dt; if(bcT>.08 && (school.floorAt(player.x,player.y,player.z)>=0 || player.z>S.WALL-14)){ bcT=0; bcDraw(id,off); } };
+      bcT+=dt; if(bcT>(LOW?.2:.08) && (school.floorAt(player.x,player.y,player.z)>=0 || player.z>S.WALL-14)){ bcT=0; bcDraw(id,off); } };
     function openBC(){ const render=()=>{ const live=school.bcLive;
         $('bcCard').innerHTML=`<button class="b x" id="bcX">닫기</button><h2>📺 관평초 방송실</h2><p class="sub">고른 방송이 학교의 모든 교실 TV에 나와요. 학교 안에 있는 친구들 모두에게 들리고 보여요.</p>
           <div class="bc-grid">${Object.entries(PROGS).map(([id,P])=>`<button class="bc-b${live===id?' on':''}" data-id="${id}"><span>${P.icon}</span><b>${P.name}</b><small>${Math.round(P.dur)}초</small></button>`).join('')}</div>
@@ -4661,7 +4680,8 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   const lightSpecs=[[],[],[],[],...school.lights];
   { const pls=[]; scene.traverse(o=>{ if(o.isPointLight) pls.push(o); });
     for(const L of pls){ lightSpecs[floorAtY(L.position.y)].push({p:L.position.clone(),k:L.intensity,d:L.distance,dc:L.decay,c:L.color.clone()}); L.parent.remove(L); } }
-  const lightPool=[]; for(let i=0;i<Math.max(...lightSpecs.map(a=>a.length));i++){ const L=new THREE.PointLight(0xffffff,0,10,1.5); scene.add(L); lightPool.push(L); }
+  const LIGHT_N=LOW?6:Infinity;
+  const lightPool=[]; for(let i=0;i<Math.min(LIGHT_N,Math.max(...lightSpecs.map(a=>a.length)));i++){ const L=new THREE.PointLight(0xffffff,0,10,1.5); scene.add(L); lightPool.push(L); }
   // everything that sits inside one storey goes on that storey's layer (2 + floor); cameras only enable the floor they are on
   { const bb=new THREE.Box3(), skip=new Set(); car.traverse(o=>skip.add(o));
     scene.updateMatrixWorld(true);
@@ -4725,8 +4745,14 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     if(fl===shownFloor) return; shownFloor=fl;
     camera.layers.set(0); camera.layers.enable(2+fl); if(thirdPerson) camera.layers.enable(1);
     for(const S of decorSets) S.im.visible = S.fl===fl;
-    lightPool.forEach((L,i)=>{ const sp=lightSpecs[fl][i]; if(sp){ L.position.copy(sp.p); L.intensity=sp.k; L.distance=sp.d; L.decay=sp.dc; L.color.copy(sp.c); } else L.intensity=0; });
+    relight(true);
   }
+  // the pool's lights follow the storey's specs; in 저사양 모드 there are fewer lights than specs, so the nearest win
+  let relightKey='';
+  function relight(force){ const specs=lightSpecs[shownFloor]||[]; let list=specs;
+    if(specs.length>lightPool.length){ let px=0, pz=0; try{ px=player.x; pz=player.z; }catch(e){ px=0; pz=RL+10; } list=specs.slice().sort((a,b)=>Math.hypot(a.p.x-px,a.p.z-pz)-Math.hypot(b.p.x-px,b.p.z-pz)).slice(0,lightPool.length); }
+    const key=list.map(sp=>specs.indexOf(sp)).join(','); if(!force && key===relightKey) return; relightKey=key;
+    lightPool.forEach((L,i)=>{ const sp=list[i]; if(sp){ L.position.copy(sp.p); L.intensity=sp.k; L.distance=sp.d; L.decay=sp.dc; L.color.copy(sp.c); } else L.intensity=0; }); }
   showFloor(0);
   { // outdoor guide board: hours, controls and house rules
     const total=(shelfCount+BOOKS.length+LONG_BOOKS.length).toLocaleString('ko-KR');
@@ -5246,13 +5272,17 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     mpUpdate(dt);
     // live CCTV: one feed per frame while the reader is in the office or watching full screen
     ledMat.color.setHex((t%1.4)<.7?0xff2a2a:0x400808);
+    feedN++;
     if(ccBoot<cctvCams.length) renderFeed(cctvCams[ccBoot++]);
-    else if(cctvMode || player.y>R4-1.2){ ccIdx=(ccIdx+1)%cctvCams.length; renderFeed(cctvCams[ccIdx]); }
+    else if((cctvMode || player.y>R4-1.2) && feedN%(LOW?4:(perfSlow?2:1))===0){ ccIdx=(ccIdx+1)%cctvCams.length; renderFeed(cctvCams[ccIdx]); }
+    if(specsT+=dt, specsT>.5){ specsT=0; relight(false); }
     // shadows twice a second; resolution follows the frame rate
     shadowT+=dt; if(shadowT>.5){ shadowT=0; renderer.shadowMap.needsUpdate=true; }
     perfT+=dt; perfN++;
     if(perfT>2){ const avg=perfT/perfN; perfT=0; perfN=0; let pr=renderer.getPixelRatio();
-      if(avg>1/38 && pr>.7){ renderer.setPixelRatio(Math.max(.7,pr-.15)); renderer.setSize(innerWidth,innerHeight,false); }
+      perfSlow = avg>1/30;
+      if(avg>1/38 && pr>PR_MIN){ renderer.setPixelRatio(Math.max(PR_MIN,pr-.15)); renderer.setSize(innerWidth,innerHeight,false); }
+      else if(!LOW && avg>1/26 && pr<=PR_MIN+.01 && !perfHinted && ++perfBad>=3){ perfHinted=true; toast('🐢 화면이 버벅거리네요. G 키를 누르면 저사양 모드로 바뀌어 더 부드러워져요.'); }
       else if(avg<1/57 && pr<PR_MAX){ renderer.setPixelRatio(Math.min(PR_MAX,pr+.1)); renderer.setSize(innerWidth,innerHeight,false); } }
     if(cctvMode){ const c=cctvCams[ccView]; if(c.fl===undefined) c.fl=floorAtY(c.cam.position.y+.2); showFloor(c.fl); c.cam.layers.set(0); c.cam.layers.enable(1); c.cam.layers.enable(2+c.fl); }
     else if(school.cc.on) school.ccFrame(dt);
