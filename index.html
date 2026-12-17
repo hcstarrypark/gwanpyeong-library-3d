@@ -407,10 +407,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 <script src="bookgen.js"></script>
 <script src="textbooks.js?v=2026-12-17c"></script>
 <script src="exams.js?v=2026-12-17c"></script>
-<script src="schoolbooks.js?v=2026-12-17d"></script>
+<script src="schoolbooks.js?v=2026-12-17e"></script>
+<script src="schoolbooks-more.js?v=2026-12-17e"></script>
 <script>
 // GitHub Pages lets browsers reuse the page for 10 minutes: if a newer build is online, load it straight away
-const BUILD='2026-12-17d';
+const BUILD='2026-12-17e';
 (()=>{ try{ fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ const m=t.match(/const BUILD='([^']+)'/);
   if(m && m[1]!==BUILD && sessionStorage.getItem('gp-build')!==m[1]){ sessionStorage.setItem('gp-build',m[1]); location.replace(location.pathname+'?v='+m[1]); } }).catch(()=>{}); }catch(e){} })();
 /* ============================================================
@@ -4042,7 +4043,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
           collideBox(rx-.32,X1,b,b+1.95,rz0,rz1);
           poster(1.6,.34,rx-.012,b+2.15,(rz0+rz1)/2,-Math.PI/2,(g,w,h)=>{ g.fillStyle='#fff4e6'; g.fillRect(0,0,w,h); g.fillStyle='#d9480f'; g.font='900 56px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('✨ 새로 들어온 책',w/2,72); });
           const list=typeof SCHOOL_BOOKS!=='undefined'?SCHOOL_BOOKS:[], edge=new THREE.MeshStandardMaterial({color:0xf3efe4,roughness:.9});
-          list.forEach((bk,i)=>{ const tier=tiers[3-Math.floor(i/3)], col=i%3, zc=rz0+.7+col*1.45;
+          list.forEach((bk,i)=>{ const tier=tiers[3-Math.floor(i/6)%4], col=i%6, zc=rz0+.4+col*.72;
             const cover=new THREE.MeshStandardMaterial({roughness:.6,map:ctex(200,270,(g,w,h)=>{ g.fillStyle=bk.color; g.fillRect(0,0,w,h); g.fillStyle='rgba(255,255,255,.9)'; g.fillRect(14,34,w-28,118);
               g.fillStyle='#1d2b3a'; g.textAlign='center'; let fs=30; g.font=`900 ${fs}px "Noto Sans KR", sans-serif`; const words=bk.title.split(' '), lines=[]; let ln='';
               for(const wd of words){ const t=ln?ln+' '+wd:wd; if(g.measureText(t).width>w-44 && ln){ lines.push(ln); ln=wd; } else ln=t; } lines.push(ln);
