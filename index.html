@@ -412,7 +412,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 <script src="schoolbooks-more.js?v=2026-12-17e"></script>
 <script>
 // GitHub Pages lets browsers reuse the page for 10 minutes: if a newer build is online, load it straight away
-const BUILD='2026-12-17f';
+const BUILD='2026-12-24a';
 (()=>{ try{ fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ const m=t.match(/const BUILD='([^']+)'/);
   if(m && m[1]!==BUILD && sessionStorage.getItem('gp-build')!==m[1]){ sessionStorage.setItem('gp-build',m[1]); location.replace(location.pathname+'?v='+m[1]); } }).catch(()=>{}); }catch(e){} })();
 /* ============================================================
@@ -585,7 +585,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   camera.rotation.order = 'YXZ';
 
   const RW = 13, RL = 24, RH = 3.3;   // half width, half length, ceiling height (metres)
-  const SCH = {X0:-3, X1:13, Z0:66, Z1:110, ST:3.6, T:.25, WALL:52, ROAD1:47, BX0:-31, BX1:-15, BZ0:53.5, DZ0:86, DZ1:90};   // 관평초 main building (walkable inside), the road and the school wall
+  const SCH = {X0:-3, X1:13, Z0:66, Z1:110, ST:3.6, T:.4, WALL:52, ROAD1:47, BX0:-31, BX1:-15, BZ0:53.5, DZ0:86, DZ1:90};   // 관평초 main building (walkable inside), the road and the school wall
   const BH = 12.4, F1 = 4.4, F2 = 8.4;  // roof line and the two upper floor levels on the facade
   const DOOR_W = 2.15, DOOR_H = 2.6, OPEN_H = 3.35, LEAF_W = 1.15, FACADE_T = .3;
 
@@ -2280,7 +2280,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       if(r.v.g.visible) poseFigure(r.v,{sp, seated:r.seated, carry:r.carry, read:r.read, left:r.left},dt);
     }
   }
-  let cctvMode=false, ccView=0, ccIdx=0, ccBoot=0, ccTimeT=0, feedN=0, specsT=0, perfSlow=false, perfBad=0, perfHinted=false;
+  let tpDist=0, cctvMode=false, ccView=0, ccIdx=0, ccBoot=0, ccTimeT=0, feedN=0, specsT=0, perfSlow=false, perfBad=0, perfHinted=false;
   function renderFeed(c){
     cctvScreens.visible=false;
     c.cam.aspect=1.6; c.cam.updateProjectionMatrix();
@@ -5221,11 +5221,18 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     player.camY += (targetY-player.camY)*Math.min(1,(player.ground?14:40)*dt);
     if(thirdPerson){   // over the shoulder: pull the camera back along the view line, stopping short of walls and furniture
       const cp=Math.cos(player.pitch), fx=-Math.sin(player.yaw)*cp, fy=Math.sin(player.pitch), fz=-Math.cos(player.yaw)*cp, rx=Math.cos(player.yaw), rz=-Math.sin(player.yaw);
-      const hx=player.x+rx*.4, hy=player.camY+.25, hz=player.z+rz*.4; let d=.5;
-      const flo=player.y, ceilY=player.z>RL+FACADE_T ? 99 : player.y>R4-1.2 ? RC : player.y>F2-1.2 ? C3 : player.y>FL-1.2 ? C2 : RH;   // stay between this floor and its ceiling
-      for(let k=.5;k<=3.2;k+=.15){ const cx=hx-fx*k, cy=hy-fy*k, cz=hz-fz*k; if(cy<flo+.3 || cy>ceilY-.2 || blocked(cx,cz,cy-1.2)) break; d=k; }
-      camera.position.set(hx-fx*d, hy-fy*d, hz-fz*d);
-    } else camera.position.set(player.x, player.camY, player.z);
+      const sf=school.floorAt(player.x,player.y,player.z);
+      const flo=player.y, ceilY = sf>=0 ? (sf-4)*SCH.ST+SCH.ST-.25 : player.z>RL+FACADE_T ? 99 : player.y>R4-1.2 ? RC : player.y>F2-1.2 ? C3 : player.y>FL-1.2 ? C2 : RH;   // stay between this floor and its ceiling
+      const ok=(x,y,z)=> y>flo+.3 && y<ceilY-.2 && !blocked(x,z,y-1.2);
+      // the shoulder pivot moves in when you stand with your side to a wall; then the camera backs off in small steps
+      // from the head and stops at the first point a body could not stand, so it never ends up inside a wall
+      let side=.4; while(side>0 && !ok(player.x+rx*side,player.camY+.25,player.z+rz*side)) side-=.1; side=Math.max(0,side);
+      const hx=player.x+rx*side, hy=player.camY+.25, hz=player.z+rz*side; let d=0;
+      for(let k=.1;k<=3.2;k+=.1){ if(!ok(hx-fx*k,hy-fy*k,hz-fz*k)) break; d=k; }
+      tpDist += (d-tpDist)*(d<tpDist?1:Math.min(1,dt*6));   // snap in at once, ease back out
+      camera.position.set(hx-fx*tpDist, hy-fy*tpDist, hz-fz*tpDist);
+      myFig.g.visible = tpDist>.45;                           // too close: don't look out from inside your own head
+    } else { camera.position.set(player.x, player.camY, player.z); myFig.g.visible=true; }
     camera.rotation.set(player.pitch, player.yaw, thirdPerson?0:Math.sin(player.bob)*.003*Math.min(1,sp/2.5));
 
     if(!locked){ tipEl.style.left=((mouse.x+1)/2*innerWidth)+'px'; tipEl.style.top=((1-mouse.y)/2*innerHeight+22)+'px'; } else { tipEl.style.left=''; tipEl.style.top=''; }
