@@ -412,7 +412,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 <script src="schoolbooks-more.js?v=2026-12-17e"></script>
 <script>
 // GitHub Pages lets browsers reuse the page for 10 minutes: if a newer build is online, load it straight away
-const BUILD='2026-12-24a';
+const BUILD='2026-12-24b';
 (()=>{ try{ fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ const m=t.match(/const BUILD='([^']+)'/);
   if(m && m[1]!==BUILD && sessionStorage.getItem('gp-build')!==m[1]){ sessionStorage.setItem('gp-build',m[1]); location.replace(location.pathname+'?v='+m[1]); } }).catch(()=>{}); }catch(e){} })();
 /* ============================================================
@@ -585,7 +585,8 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   camera.rotation.order = 'YXZ';
 
   const RW = 13, RL = 24, RH = 3.3;   // half width, half length, ceiling height (metres)
-  const SCH = {X0:-3, X1:13, Z0:66, Z1:110, ST:3.6, T:.4, WALL:52, ROAD1:47, BX0:-31, BX1:-15, BZ0:53.5, DZ0:86, DZ1:90};   // 관평초 main building (walkable inside), the road and the school wall
+  const SCH = {X0:-3, X1:13, Z0:66, Z1:110, ST:3.6, T:.4, WALL:52, ROAD1:47, BX0:-31, BX1:-15, BZ0:53.5, DZ0:86, DZ1:90};
+  const HALL = {x0:-31, x1:-15, z0:53.5, z1:79.5, T:.4, bz0:69.05, bz1:71.3};   // 강당동 (the brick hall): 1F 급식실, 2F 강당; bz0..bz1 is the footbridge doorway on 2F   // 관평초 main building (walkable inside), the road and the school wall
   const BH = 12.4, F1 = 4.4, F2 = 8.4;  // roof line and the two upper floor levels on the facade
   const DOOR_W = 2.15, DOOR_H = 2.6, OPEN_H = 3.35, LEAF_W = 1.15, FACADE_T = .3;
 
@@ -825,7 +826,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     for(const x of [-9.6,-5.2,7.4,15.6]) addTree(x,RL+14.2,rr(1,1.15));     // street trees just beyond the fence (none on the crossing)
     for(const c of crowns) if(Math.abs(c[1]-49.5)<1.5){ if(c[0]>2 && c[0]<6.5) c[0]=8.3; }   // the far-side trees that hid the school's name move left, clear of the sign and the crossing
     for(let x=-34;x<=34;x+=6) if(x<-15||x>20) addTree(x,RL+10+rr(-1,1),rr(.9,1.2));
-    const filtered=crowns.map((c,i)=>i).filter(i=>{ const [x,z]=crowns[i]; return !(x>-15 && x<19 && z>-RL-2 && z<RL+13.6) && !(x>-35 && x<-18 && z>4 && z<28); });
+    const filtered=crowns.map((c,i)=>i).filter(i=>{ const [x,z]=crowns[i]; return !(x>-15 && x<19 && z>-RL-2 && z<RL+13.6) && !(x>-35 && x<-18 && z>4 && z<28) && !(x>HALL.x0-2.5 && x<HALL.x1+2.5 && z>HALL.z0-2.5 && z<HALL.z1+2.5) && !(x>SCH.X0-2.5 && x<SCH.X1+2.5 && z>SCH.Z0-2.5 && z<SCH.Z1+2.5) && !(x>HALL.x1 && x<SCH.X0 && z>HALL.bz0-3 && z<HALL.bz1+3); });   // none inside or poking into the school buildings
     const trunkGeo=new THREE.CylinderGeometry(.12,.18,3,6); trunkGeo.translate(0,1.5,0);
     const crownGeos=[[0,4.6,0,1.7],[.9,4.0,.4,1.25],[-.8,4.1,-.5,1.3],[.1,5.3,-.3,1.1]].map(([x,y,z,r])=>{ const g=new THREE.SphereGeometry(r,14,10); const pa=g.attributes.position; for(let i=0;i<pa.count;i++){ const px=pa.getX(i),py=pa.getY(i),pz=pa.getZ(i), k=1+.08*Math.sin(px*3.1+pz*2.3)+.06*Math.sin(py*4.7); pa.setXYZ(i,px*k,py*k,pz*k); } g.computeVertexNormals(); g.translate(x,y,z); return g; });
     const tIm=new THREE.InstancedMesh(trunkGeo,new THREE.MeshStandardMaterial({color:0x5a4636,roughness:.9}),filtered.length);
@@ -977,7 +978,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const MX0=-3, MX1=13, BX0=-31, BX1=-15, Z0=WALL+14, BZ0=WALL+1.5;   // main building on the viewer's left (+x) past the car park; the brick hall on the right, right behind the wall
     const mh=4*ST;   // main building: long along the view, short end towards us; hollow, so it can be walked into
     { const P=X.paint, T=SCH.T, Z1=Z0+44, sh=(x0,x1,y0,y1,z0,z1,inF)=>{ const m=[beige,beige,roofM,roofM,beige,beige]; m[inF]=P; slab(x0,x1,y0,y1,z0,z1,m,ST); };
-      sh(MX0,MX0+T,0,mh,Z0,SCH.DZ0,0); sh(MX0,MX0+T,0,mh,SCH.DZ1,Z1,0); sh(MX0,MX0+T,2.7,mh,SCH.DZ0,SCH.DZ1,0);
+      sh(MX0,MX0+T,0,mh,Z0,HALL.bz0,0); sh(MX0,MX0+T,0,ST,HALL.bz0,HALL.bz1,0); sh(MX0,MX0+T,ST+2.4,mh,HALL.bz0,HALL.bz1,0); sh(MX0,MX0+T,0,mh,HALL.bz1,SCH.DZ0,0); sh(MX0,MX0+T,0,mh,SCH.DZ1,Z1,0); sh(MX0,MX0+T,2.7,mh,SCH.DZ0,SCH.DZ1,0);
       sh(MX1-T,MX1,0,mh,Z0,Z1,1); sh(MX0+T,MX1-T,0,mh,Z0,Z0+T,4); sh(MX0+T,MX1-T,0,mh,Z1-T,Z1,5);
       slab(MX0,MX1,mh-.3,mh,Z0,Z1,[roofM,roofM,roofM,P,roofM,roofM]); slab(MX0-.12,MX1+.12,mh-.05,mh+.55,Z0-.12,Z1+.12,parapet);
       // the front door: a dark steel frame with two glass leaves slid open
@@ -985,8 +986,14 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       slab(MX0-.06,MX0+T+.02,2.6,2.75,SCH.DZ0,SCH.DZ1,fr); for(const z of [SCH.DZ0,SCH.DZ1-.08]) slab(MX0-.06,MX0+T+.02,0,2.6,z,z+.08,fr);
       slab(MX0-1.6,MX0,0,.02,SCH.DZ0+.2,SCH.DZ1-.2,new THREE.MeshStandardMaterial({color:lin(0x4a4f55),roughness:1}));
       for(const z of [Z0+18.6,Z0+25.4]) collideBox(MX0-3.03,MX0-2.57,0,ST,z-.23,z+.23);
-      for(const x of [BX1+3.5,MX0-3.5]) collideBox(x-.26,x+.26,0,4,Z0+5.74,Z0+6.26); }
-    block(BX0,BX1,BZ0,BZ0+26,3,brick);                          // red-brick hall, almost on the fence
+      for(const x of [BX1+3.5,MX0-3.5]) collideBox(x-.26,x+.26,0,ST-.35,(HALL.bz0+HALL.bz1)/2-.26,(HALL.bz0+HALL.bz1)/2+.26); }
+    // the red-brick hall (강당동), almost on the fence: hollow now, 급식실 on 1F and a two-storey-high 강당 on 2F
+    { const H=HALL, T=H.T, hgt=3*ST, cafW=new THREE.MeshStandardMaterial({color:lin(0xf4f1e8),roughness:.9}), gymW=new THREE.MeshStandardMaterial({color:lin(0xeef0f0),roughness:.85});
+      const wp=(x0,x1,y0,y1,z0,z1,face)=>{ const inM=y1<=ST+.01?cafW:gymW, m=[inM,inM,inM,inM,inM,inM]; m[face]=brick; slab(x0,x1,y0,y1,z0,z1,m,ST); };
+      const lay=(y0,y1)=>{ wp(H.x0,H.x0+T,y0,y1,H.z0,H.z1,1); wp(H.x0+T,H.x1-T,y0,y1,H.z0,H.z0+T,5); wp(H.x0+T,H.x1-T,y0,y1,H.z1-T,H.z1,4); };
+      lay(0,ST); lay(ST,hgt);
+      wp(H.x1-T,H.x1,0,hgt,H.z0,H.bz0,0); wp(H.x1-T,H.x1,0,hgt,H.bz1,H.z1,0); wp(H.x1-T,H.x1,0,ST,H.bz0,H.bz1,0); wp(H.x1-T,H.x1,ST+2.4,hgt,H.bz0,H.bz1,0);   // the footbridge doorway
+      slab(H.x0,H.x1,hgt-.3,hgt,H.z0,H.z1,[brick,brick,roofM,gymW,brick,brick],ST); slab(H.x0-.12,H.x1+.12,hgt-.05,hgt+.55,H.z0-.12,H.z1+.12,parapet); }
     // the main entrance on the east face, with a canopy and columns; the name over the short end that faces the library
     slab(MX0-3.2,MX0,ST,ST+.45,Z0+18,Z0+26,X.white); for(const z of [Z0+18.6,Z0+25.4]){ const c=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,ST,16),X.white); c.position.set(MX0-2.8,ST/2,z); scene.add(c); }
     // the school emblem (교표) from the school's site; the signs draw a plain ring until it has loaded, then redraw with it
@@ -998,8 +1005,10 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       g.fillStyle='#fff'; g.textAlign='left'; g.textBaseline='middle'; g.font='900 128px "Noto Sans KR", sans-serif'; g.fillText('대전관평초등학교',240,112); };
     const nameSign=sign(13,1.7,1664,218,drawName,scene,(MX0+MX1)/2,mh-1.5,Z0-.04,Math.PI,.15,false);
     // the footbridge between the two buildings: a glazed box on the second floor with a white frame
-    { const y0=ST*1+.2, y1=ST*2-.2, bz0=Z0+4, bz1=Z0+8;
-      slab(BX1,MX0,y0,y0+.35,bz0,bz1,X.white); slab(BX1,MX0,y1-.35,y1,bz0,bz1,X.white); slab(BX1-.1,MX0+.1,y1,y1+.3,bz0-.2,bz1+.2,roofM);
+    { const y0=ST-.35, y1=ST+2.75, bz0=HALL.bz0-.2, bz1=HALL.bz1+.2;
+      collideBox(BX1-HALL.T,MX0+SCH.T,y0,ST,HALL.bz0,HALL.bz1);   // the walkway, through both walls
+      slab(BX1,MX0,ST-.02,ST+.004,HALL.bz0,HALL.bz1,new THREE.MeshStandardMaterial({color:lin(0x9aa3a8),roughness:.8}));
+      slab(BX1,MX0,y0,y0+.33,bz0,bz1,X.white); slab(BX1,MX0,y1-.35,y1,bz0,bz1,X.white); slab(BX1-.1,MX0+.1,y1,y1+.3,bz0-.2,bz1+.2,roofM);
       slab(BX1,MX0,y0+.35,y1-.35,bz0,bz0+.06,glassM); slab(BX1,MX0,y0+.35,y1-.35,bz1-.06,bz1,glassM);
       for(let x=BX1+2;x<MX0;x+=2) for(const z of [bz0,bz1-.08]) slab(x-.04,x+.04,y0,y1,z,z+.08,X.white);
       for(const x of [BX1+3.5,MX0-3.5]){ const c=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,y0,16),X.white); c.position.set(x,y0/2,(bz0+bz1)/2); scene.add(c); } }
@@ -2041,6 +2050,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     if(m.rl!==undefined){ if(school.rlRecv(m.rl,m.on,m.t)) school.rlApply(); return; }
     if(m.bc!==undefined){ if(school.bcRecv(m.bc,m.t)) school.bcApply(); return; }
     if(m.nt!==undefined){ school.noteRecv(m); return; }
+    if(m.dg!==undefined){ if(school.dodgeRecv) school.dodgeRecv(m); return; }
     if(typeof m.d==='string' && m.d[0]==='k'){ school.doorRecv(+m.d.slice(1)|0,m.t); return; }
     if(m.d==='s'){ setShutter(m.t?1:0,false); return; }
     if(m.d==='m'){ doorTarget=m.t?1:0; if(m.t) doorCloseT=6; }
@@ -3704,7 +3714,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   /* ---------- 대전관평초등학교 본관 inside: twelve classrooms (two per grade) on 1F–3F, a corridor, stairs at the north end ----------
      Each classroom: green boards and a screen at the front, desks laid out its own way, numbered cubby lockers at the back.
      Every pupil has a set of 2nd-term textbooks for the grade (textbooks.js): half in the desk drawer, half in the locker. */
-  const school={ keep:[], lights:[[],[],[]], rooms:[], tbSets:[], keys:new Set(), keyMeshes:[], pcs:{admin:[],lab:[],bc:null}, instruments:[] };
+  const school={ keep:[], lights:[[],[],[],[],[]], rooms:[], tbSets:[], keys:new Set(), keyMeshes:[], pcs:{admin:[],lab:[],bc:null}, instruments:[] };
   { const S=SCH, ST=S.ST, lin=c=>new THREE.Color(c).convertSRGBToLinear();
     const xi0=S.X0+S.T, xi1=S.X1-S.T, zi0=S.Z0+S.T, zi1=S.Z1-S.T;
     const CX0=3.0, CX1=3.2, EX0=6.6, EW=6.8, SZ=73.0, HOLE_Z=71.0;
@@ -3839,7 +3849,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     // west side rooms: [name, z0, z1, lock]; the lift and the entrance hall sit between them
     const WEST=[
       [['교무실',68.95,76.6,'key'],['행정실',76.8,83.8,'code'],['보건실',94.2,101.8,'key'],['방송실',102.0,zi1,'key']],
-      [['과학실',68.95,79.1,'key'],['음악실',79.3,89.4,'key'],['영어체험실',89.6,99.6,'key'],['상담실',99.8,zi1,'key']],
+      [['과학실',71.6,79.1,'key'],['음악실',79.3,89.4,'key'],['영어체험실',89.6,99.6,'key'],['상담실',99.8,zi1,'key']],
       [['컴퓨터실',68.95,79.1,null],['미술실',79.3,89.4,'key'],['도서실',89.6,99.6,'key'],['다목적실',99.8,zi1,'key']]];
     school.west=WEST;
     school.keyRooms=WEST.flat().filter(r=>r[3]==='key').map(r=>r[0]);
@@ -3849,12 +3859,15 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       const holes=[[71.25,72.85,0,2.45]]; for(const [z0,z1] of ROOMZ){ holes.push([z0+.5,z0+1.5,0,2.2],[z1-1.6,z1-.6,0,2.2]); }
       holedWall(zi0,zi1,0,ST-.2,holes,(u0,u1,v0,v1)=>W(EX0,EW,b+v0,b+v1,u0,u1));
       // west corridor wall: the lift, one door per room, and on 1F the open entrance hall
-      const wh=[[SE.dz0,SE.dz1,0,2.2]]; if(k===0) wh.push([84,94,0,ST-.2]);
+      const wh=[[SE.dz0,SE.dz1,0,2.2]]; if(k===0) wh.push([84,94,0,ST-.2]); if(k===1) wh.push([69.15,71.25,0,2.4]);
       for(const [name,z0] of WEST[k]) wh.push([z0+1.1,z0+2.1,0,2.2]);
       holedWall(zi0,zi1,0,ST-.2,wh,(u0,u1,v0,v1)=>W(CX0,CX1,b+v0,b+v1,u0,u1));
       // classroom partitions, the stair hall wall, and the walls between the west rooms
       for(const z of [SZ,82.2,91.4,100.6]) W(EW,xi1,b,top,z,z+.2);
       W(xi0,CX0,b,top,SE.z1,SE.z1+.2);
+      if(k===1){ W(xi0,CX0,b,top,71.4,71.6);   // 2F: the passage to the footbridge (강당 · 급식실), then the 과학실
+        zones.push({x0:xi0-.5,x1:CX1,z0:68.95,z1:71.4,label:'강당 가는 길',school:1});
+        for(const [x,y,z,t] of [[CX1+.012,b+2.55,72.4,'← 강당 · 급식실'],[xi0+.012,b+2.75,70.2,'연결통로 → 강당']]) sign(1.3,.34,520,136,(g,w,h)=>{ g.fillStyle='#e8590c'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font='900 58px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText(t,w/2,90); },scene,x,y,z,Math.PI/2,.15,true); }
       for(const [name,z0,z1] of WEST[k]){ if(z1<zi1-.1 && !(k===0 && (z1>83 && z1<84.5))) W(xi0,CX0,b,top,z1,z1+.2); }
       WEST[k].forEach(([name,z0,z1,lock])=>{
         const d=sDoor(CX0,CX1,z0+1.1,z0+2.1,b,-1,name,{lock,dir:1}); westDoors.push(d);
@@ -3869,6 +3882,70 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       sign(.9,.3,360,120,(g,w,h)=>{ g.fillStyle='#2b6cb0'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font='900 60px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText(`${k+1}층`,w/2,86); },scene,EX0-.012,b+2.5,70.4,-Math.PI/2,.2,false);
     }
     school.keyDoors=westDoors;
+    /* 강당동 (the brick hall): 2F 강당 with a dodgeball court, stairs down to the 1F 급식실 */
+    { const H=HALL, hx0=H.x0+H.T, hx1=H.x1-H.T, hz0=H.z0+H.T, hz1=H.z1-H.T, top3=3*ST-.3, sx1=hx0+1.6, sz0=55.4, sz1=60.2;
+      const cafeFloor=new THREE.MeshStandardMaterial({map:ctex(256,256,(g,w,h)=>{ g.fillStyle='#c9cfc3'; g.fillRect(0,0,w,h); g.strokeStyle='#aab2a5'; g.lineWidth=3; for(let x=0;x<=w;x+=128){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke(); g.beginPath(); g.moveTo(0,x); g.lineTo(w,x); g.stroke(); } }),roughness:.6});
+      const gymWood=new THREE.MeshStandardMaterial({map:woodTex,color:lin('#f3dcb4'),roughness:.35});
+      const pad=solid('#2f6db5'), steel=new THREE.MeshStandardMaterial({color:0xd5d9dc,roughness:.3,metalness:.6}), glassR=new THREE.MeshStandardMaterial({color:0xdff3ff,transparent:true,opacity:.35,roughness:.1});
+      // floors: 1F tiles; 2F maple with the stairwell cut out of the west-south corner
+      slab(hx0,hx1,-.05,.004,hz0,hz1,[ceilM,ceilM,cafeFloor,ceilM,ceilM,ceilM],1.2);
+      for(const [a,b,c,d] of [[sx1,hx1,hz0,hz1],[hx0,sx1,hz0,sz0],[hx0,sx1,sz1,hz1]]){ slab(a,b,ST-.3,ST,c,d,[ceilM,ceilM,gymWood,ceilM,ceilM,ceilM],3); collideBox(a,b,ST-.3,ST,c,d); }
+      // the stairs: one straight flight along the west wall, top at the south end
+      const stepM=new THREE.MeshStandardMaterial({color:lin('#bdb8ab'),roughness:.5}), nose=solid('#5b5f63');
+      for(let i=0;i<16;i++){ const z1=sz1-i*.3, z0=z1-.3, t=(i+1)*.225; slab(hx0,sx1,0,t,z0,z1,stepM); collideBox(hx0,sx1,0,t,z0,z1); slab(hx0,sx1,t-.01,t+.004,z0,z0+.05,nose); }
+      for(const [a,b,c,d] of [[sx1,sx1+.05,sz0,sz1+.05],[hx0,sx1,sz1,sz1+.05]]){ slab(a,b,ST,ST+1.0,c,d,glassR); slab(a-.02,b+.02,ST+.96,ST+1.04,c,d,steel); collideBox(a,b,ST,ST+1.0,c,d); }
+      sign(1.4,.34,560,136,(g,w,h)=>{ g.fillStyle='#e8590c'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font='900 58px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('↓ 1층 급식실',w/2,90); },scene,hx0+.9,ST+2.0,hz0+.012,0,.15,true);
+      // 2F: padded walls, the court, the stage, high windows, lamps
+      for(const [a,b,c,d] of [[hx0,hx0+.06,hz0,hz1],[hx1-.06,hx1,hz0,H.bz0],[hx1-.06,hx1,H.bz1,hz1],[hx0,hx1,hz0,hz0+.06],[hx0,hx1,hz1-.06,hz1]]) slab(a,b,ST,ST+1.8,c,d,pad);
+      const C=school.court={x0:-28.5,x1:-17.5,z0:59.5,z1:75.5,zc:67.5,y:ST};
+      const cw=C.x1-C.x0, cl=C.z1-C.z0, courtTex=ctex(704,1024,(g,w,h)=>{ const k=w/cw;
+        g.fillStyle='rgba(47,109,181,.16)'; g.fillRect(0,0,w,h/2); g.fillStyle='rgba(224,49,49,.13)'; g.fillRect(0,h/2,w,h/2);
+        g.strokeStyle='#fff'; g.lineWidth=8; g.strokeRect(4,4,w-8,h-8); g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2); g.stroke();
+        g.strokeStyle='#ffd43b'; g.lineWidth=5; g.beginPath(); g.arc(w/2,h/2,1.6*k,0,7); g.stroke();
+        g.fillStyle='rgba(255,255,255,.75)'; g.font='900 84px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('청팀',w/2,h*.25); g.fillText('백팀',w/2,h*.78); });
+      courtTex.wrapS=courtTex.wrapT=THREE.ClampToEdgeWrapping;
+      plane(cw,cl,new THREE.MeshStandardMaterial({map:courtTex,transparent:true,roughness:.5,depthWrite:false}),(C.x0+C.x1)/2,ST+.006,(C.z0+C.z1)/2,0,-Math.PI/2);
+      const stg={x0:-27.4,x1:-18.6,z0:77.4}; slab(stg.x0,stg.x1,ST,ST+.9,stg.z0,hz1,[oakDark,oakDark,gymWood,oakDark,oakDark,oakDark],2); collideBox(stg.x0,stg.x1,ST,ST+.9,stg.z0,hz1);
+      for(let i=0;i<3;i++){ const y=ST+(i+1)*.225; slab(-19.8,-18.6,ST,y,stg.z0-.9+i*.3,stg.z0,oak); collideBox(-19.8,-18.6,ST,y,stg.z0-.9+i*.3,stg.z0); }
+      slab(stg.x0,stg.x1,ST+.9,ST+5.6,hz1-.08,hz1-.02,solid('#9b1d24'));
+      sign(6.4,.9,1600,225,(g,w,h)=>{ g.fillStyle='#1d4f8f'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font='900 120px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('관평초등학교 강당',w/2,155); },scene,(stg.x0+stg.x1)/2,ST+5.0,hz1-.1,Math.PI,.2,false);
+      const winM=new THREE.MeshStandardMaterial({color:lin('#8cc3ea'),emissive:lin('#79b8e6'),emissiveIntensity:.45,roughness:.2});
+      for(let z=hz0+2.2;z<hz1-1;z+=3.6){ plane(2.2,1.7,winM,hx0+.01,ST+4.3,z,Math.PI/2); if(z<H.bz0-1.4||z>H.bz1+1.4) plane(2.2,1.7,winM,hx1-.01,ST+4.3,z,-Math.PI/2); }
+      for(let x=hx0+2.5;x<hx1-1;x+=4) for(let z=hz0+3;z<hz1-1;z+=5) plane(1.4,.3,lampM,x,top3-.005,z,0,Math.PI/2);
+      for(const [x,z] of [[-27,58],[-20,58],[-27,67],[-20,67],[-27,76],[-20,76]]) school.lights[4].push({p:new THREE.Vector3(x,top3-.6,z),k:.85,d:14,dc:1.3,c:new THREE.Color(0xfffaf0)});
+      // the scoreboard by the door: rules, and a button for a new game
+      const brd=new THREE.Group(); brd.position.set(hx1-.03,ST+1.7,66.2); brd.rotation.y=-Math.PI/2; scene.add(brd);
+      const bTex=ctex(640,440,(g,w,h)=>{ g.fillStyle='#14324f'; g.fillRect(0,0,w,h); g.strokeStyle='#ffd43b'; g.lineWidth=10; g.strokeRect(5,5,w-10,h-10);
+        g.fillStyle='#ffd43b'; g.font='900 52px "Noto Sans KR", sans-serif'; g.fillText('🏐 피구 규칙',36,74); g.fillStyle='#fff'; g.font='700 28px "Noto Sans KR", sans-serif';
+        ['코트 안 파란 쪽이 청팀, 빨간 쪽이 백팀','공을 클릭해서 줍고, 한 번 더 클릭하면 던져요','날아온 공에 맞으면 아웃 → 상대편 뒤 외야로','외야에서 상대를 맞히면 다시 내야로 들어와요','바닥에 한 번 튄 공은 맞아도 괜찮아요'].forEach((t,i)=>g.fillText('· '+t,36,136+i*52));
+        g.fillStyle='#e03131'; g.fillRect(36,h-78,w-72,52); g.fillStyle='#fff'; g.font='900 30px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('여기를 클릭하면 새 경기 시작',w/2,h-42); });
+      const bm=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.3),new THREE.MeshStandardMaterial({map:bTex,roughness:.6,emissive:0xffffff,emissiveMap:bTex,emissiveIntensity:.25})); brd.add(bm);
+      act(bm,()=>['피구 점수판','클릭하면 새 경기를 시작해요 (공이 가운데로 돌아가요)'],()=>school.dodgeReset&&school.dodgeReset());
+      // 1F 급식실: the serving counter in front of the kitchen, long tables, the menu board
+      const kz=76.4; slab(-28.4,-17.6,0,.9,kz,kz+.8,steel); collideBox(-28.4,-17.6,0,.9,kz,kz+.8); slab(-28.4,-17.6,1.25,1.28,kz,kz+.5,glassR); for(let x=-28.2;x<=-17.7;x+=2.1) slab(x-.02,x+.02,.9,1.28,kz+.05,kz+.09,steel);
+      const food=[['#fffdf5','밥'],['#c0392b','김치'],['#e67e22','불고기'],['#7a5c2e','미역국'],['#3c8d2f','나물']];
+      food.forEach(([c,n],i)=>{ const x=-27.2+i*2.1; slab(x-.75,x+.75,.9,.97,kz+.15,kz+.65,steel); slab(x-.7,x+.7,.92,.99,kz+.2,kz+.6,solid(c)); });
+      slab(hx0,hx1,0,ST-.3,hz1-.02,hz1,solid('#c9ced2')); slab(-28.4,-17.6,0,ST-.3,kz+1.9,kz+1.95,new THREE.MeshStandardMaterial({color:0xc9d6dd,transparent:true,opacity:.4}));
+      for(const x of [-26,-22,-19]){ const pot=new THREE.Mesh(new THREE.CylinderGeometry(.4,.36,.6,20),steel); pot.position.set(x,1.2,hz1-.4); scene.add(pot); slab(x-.5,x+.5,0,.9,hz1-.75,hz1-.05,steel); }
+      const counter=new THREE.Group(); counter.position.set(-23,1.0,kz-.05); scene.add(counter); const cm=new THREE.Mesh(new THREE.BoxGeometry(10.8,.2,.1),new THREE.MeshBasicMaterial({transparent:true,opacity:0})); counter.add(cm);
+      act(cm,()=>['급식 배식대','클릭해서 급식 받기'],()=>{ tone([660,880],.1,'sine'); toast('🍚 오늘 급식: 잡곡밥 · 미역국 · 소불고기 · 시금치나물 · 배추김치 · 귤. 맛있게 먹어요!'); });
+      const tblTop=solid('#d9b98a'), tblLeg=solid('#9aa0a6'), stool=solid('#3b8ad9');
+      for(const x of [-26.6,-23.6,-20.6,-17.6]) for(const [z0,z1] of [[61.2,65.6],[67.2,71.6]]){
+        slab(x-.4,x+.4,.72,.76,z0,z1,tblTop); for(const [lx,lz] of [[x-.33,z0+.1],[x+.33,z0+.1],[x-.33,z1-.1],[x+.33,z1-.1]]) slab(lx-.03,lx+.03,0,.72,lz-.03,lz+.03,tblLeg); collideBox(x-.4,x+.4,0,.76,z0,z1);
+        for(let z=z0+.5;z<z1;z+=.85) for(const sx of [-.72,.72]){ const st=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.44,14),stool); st.position.set(x+sx,.22,z); scene.add(st); } }
+      for(const [x,z] of [[-26.6,62.0],[-23.6,63.7],[-20.6,68.5]]){ slab(x-.18,x+.18,.76,.78,z-.25,z+.25,solid('#cfd6dc')); for(const [dx,dz,c] of [[-.08,-.12,'#fffdf5'],[.08,-.12,'#7a5c2e'],[0,.1,'#e67e22']]){ const b=new THREE.Mesh(new THREE.CylinderGeometry(.055,.045,.04,12),solid(c)); b.position.set(x+dx,.8,z+dz); scene.add(b); } }
+      const today2=new Date(), menuTex=(g,w,h)=>{ g.fillStyle='#fffaf0'; g.fillRect(0,0,w,h); g.fillStyle='#2b8a3e'; g.fillRect(0,0,w,110); g.fillStyle='#fff'; g.font='900 58px "Noto Sans KR", sans-serif'; g.fillText('오늘의 급식',36,76);
+        g.font='700 30px "Noto Sans KR", sans-serif'; g.textAlign='right'; g.fillText(`${today2.getMonth()+1}월 ${today2.getDate()}일`,w-36,72); g.textAlign='left';
+        g.fillStyle='#333'; g.font='700 40px "Noto Sans KR", sans-serif'; ['🍚 잡곡밥','🥣 미역국','🥩 소불고기','🥬 시금치나물','🌶️ 배추김치','🍊 귤'].forEach((t,i)=>g.fillText(t,46,180+i*64));
+        g.fillStyle='#868e96'; g.font='400 24px "Noto Sans KR", sans-serif'; g.fillText('골고루 먹고, 남기지 않아요 · 식판은 퇴식구로',46,h-30); };
+      for(const [a,b,c,d] of [[hx0,hx0+.04,hz0,hz1],[hx1-.04,hx1,hz0,hz1],[hx0,hx1,hz0,hz0+.04]]) slab(a,b,0,1.1,c,d,solid('#7fae8a'));   // green wainscot
+      sign(1.8,1.6,640,580,menuTex,scene,hx1-.02,1.7,63.4,-Math.PI/2,.1,false);
+      sign(2.4,.5,960,200,(g,w,h)=>{ g.fillStyle='#2b8a3e'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font='900 110px "Noto Sans KR", sans-serif'; g.textAlign='center'; g.fillText('급식실',w/2,145); },scene,-23,2.7,kz+1.88,Math.PI,.2,false);
+      for(let x=hx0+2.5;x<hx1-1;x+=4) for(let z=hz0+3;z<hz1-1;z+=5) plane(1.2,.3,lampM,x,ST-.305,z,0,Math.PI/2);
+      for(const [x,z] of [[-27,58],[-20,58],[-27,68],[-20,68],[-23,75]]) school.lights[3].push({p:new THREE.Vector3(x,ST-.7,z),k:.42,d:11,dc:1.4,c:new THREE.Color(0xfff6ea)});
+      school.hallAt=(x,y,z)=> x>hx0-.05 && x<hx1+.05 && z>hz0-.05 && z<hz1+.05 ? (y<ST-.9 ? 7 : 8) : -1;
+      school.hallCeil=(x,y,z)=>{ const f=school.hallAt(x,y,z); if(f===7) return ST-.3; if(f===8) return top3; if(y>1.5 && x>hx1 && x<SCH.X0+SCH.T && z>H.bz0 && z<H.bz1) return ST+2.4; return null; };
+    }
     // 1F entrance hall: walls either side, shoe lockers, the school motto; the front door is a pair of glass leaves
     W(xi0,CX1,0,ST-.2,83.8,84); W(xi0,CX1,0,ST-.2,94,94.2);
     for(const [z0,z1] of [[84.1,85.6],[92.4,93.9]]){ slab(xi0,xi0+.4,0,1.5,z0+.1,z1,solid('#d8c3a0')); collideBox(xi0,xi0+.4,0,1.5,z0,z1);
@@ -4247,7 +4324,9 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   }
   // which storey of the school is (x,y,z) in? 4+storey inside the main building, -1 outside it
   school.floorAt=(x,y,z)=>{ const B=school.box; return (x>SCH.X0 && x<SCH.X1 && z>SCH.Z0 && z<SCH.Z1) ? 4+Math.max(0,Math.min(2,Math.floor((y+.6)/SCH.ST))) : -1; };
-  school.zoneAt=(x,y,z)=>{ const f=school.floorAt(x,y,z); if(f<0) return z>SCH.WALL ? '대전관평초등학교' : z>SCH.ROAD1 ? '관평초등학교 앞' : null;
+  school.zoneAt=(x,y,z)=>{ const f=school.floorAt(x,y,z);
+    if(f<0){ const hf=school.hallAt(x,y,z); if(hf===7) return '관평초 강당동 1층 · 급식실'; if(hf===8) return '관평초 강당동 2층 · 강당'; if(y>1.5 && x>HALL.x1-.5 && x<SCH.X0+.5 && z>HALL.bz0 && z<HALL.bz1) return '관평초 2층 연결통로'; }
+    if(f<0) return z>SCH.WALL ? '대전관평초등학교' : z>SCH.ROAD1 ? '관평초등학교 앞' : null;
     const k=f-4, zn=zones.find(q=>q.school!==undefined && (q.school===k||q.school===-1) && x>q.x0&&x<q.x1&&z>q.z0&&z<q.z1);
     return `관평초 본관 ${k+1}층${zn?' · '+zn.label:''}`; };
   // textbook picking: only the room you are standing in is tested
@@ -4795,7 +4874,12 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   function outdoorOK(x,z,feet){
     const r=RAD, S=SCH, inR=(x0,x1,z0,z1)=>x>x0+r && x<x1-r && z>z0+r && z<z1-r;
     const inB = x>S.X0+S.T+r && x<S.X1-S.T-r && z>S.Z0+S.T+r && z<S.Z1-S.T-r;
-    if(feet>1.5) return inB && feet<3*S.ST-1;                       // upstairs: only inside the main building, 2F and 3F
+    const H=HALL, inHall=inR(H.x0+H.T,H.x1-H.T,H.z0+H.T,H.z1-H.T);
+    if(feet>1.5){                                                    // upstairs: the main building (2F, 3F), the footbridge and the 강당
+      if(feet<S.ST+1.2 && x>H.x1-H.T-.5 && x<S.X0+S.T+.5 && z>H.bz0+r && z<H.bz1-r) return true;
+      if(inHall) return feet<3*S.ST-1;
+      return inB && feet<3*S.ST-1; }
+    if(inHall) return true;                                          // 급식실 (reached by the stairs from the 강당)
     if(Math.abs(x)<12.5 && z<RL+12.6) return true;                  // library forecourt
     if(x>9.6+r && x<13.4-r && z<S.ROAD1+1) return true;             // zebra crossing
     if(inR(-4.05,13.9,S.ROAD1+.35,S.WALL-.15)) return true;          // far pavement
@@ -4945,6 +5029,105 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   }
   hooks.read=()=>{ if(carried) openBook(carried.book); };
   const nearDoor=()=>player.y<1 && Math.abs(player.x)<3.4 && Math.abs(player.z-RL)<5;
+  /* ---------- 피구 (dodgeball) in the 강당: two shared balls over the door channel ----------
+     Teams are the two halves of the court (파란 쪽 청팀, 빨간 쪽 백팀). Each client simulates every ball the same way
+     from the throw event, and only the player who got hit decides it (their own body is the one they know exactly). */
+  { const C=school.court, R=.13, Y=C.y, H=HALL, bx0=H.x0+H.T+R, bx1=H.x1-H.T-R, bz0=H.z0+H.T+R, bz1=H.z1-H.T-R, yTop=3*SCH.ST-.3-R, railX=H.x0+H.T+1.6+R+.05;
+    const st={held:-1, team:'', out:false};
+    const home=i=>({x:i?-21.5:-24.5, y:Y+R, z:C.zc});
+    const balls=[0,1].map(i=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(R,20,14),new THREE.MeshStandardMaterial({color:i?0xf2c230:0xe2453a,roughness:.55})); scene.add(m);
+      return Object.assign({i,m,vx:0,vy:0,vz:0,state:'rest',holder:'',live:false,team:'',by:'',byId:'',last:'',lostT:0},home(i)); });
+    const inGym=()=>school.hallAt(player.x,player.y,player.z)===8;
+    const half=(x,z)=> x>C.x0 && x<C.x1 && z>C.z0 && z<C.z1 ? (z<C.zc?'청':'백') : '';
+    const send=o=>{ if(mp.door) try{ mp.door(Object.assign(o,{t:Date.now()})); }catch(e){} };
+    const r2=v=>+v.toFixed(2), clampIn=b=>{ b.x=Math.max(bx0,Math.min(bx1,b.x)); b.z=Math.max(bz0,Math.min(bz1,b.z)); b.y=Math.max(Y+R,Math.min(yTop,b.y)); };
+    const TEAM={청:'🔵 청팀',백:'🔴 백팀'};
+    const hud=document.createElement('div'); hud.hidden=true;
+    hud.style.cssText='position:fixed;top:58px;left:50%;transform:translateX(-50%);background:rgba(15,25,40,.72);color:#fff;padding:7px 16px;border-radius:18px;font:700 15px "Noto Sans KR",sans-serif;pointer-events:none;z-index:5;white-space:nowrap';
+    document.body.appendChild(hud);
+    function grab(b){
+      if(!inGym()) return;
+      if(st.held>=0){ toast('이미 공을 들고 있어요. 화면을 클릭하면 던져요.'); return; }
+      if(b.state==='held' && b.holder!==mp.id){ toast('다른 친구가 들고 있는 공이에요.'); return; }
+      if(Math.hypot(b.x-player.x,b.z-player.z)>2.8){ toast('공에 조금 더 가까이 가서 클릭해요.'); return; }
+      Object.assign(b,{state:'held',holder:mp.id,live:false,last:mp.id}); st.held=b.i; send({dg:'p',b:b.i});
+      tone([520],.06,'sine'); toast(st.team||st.out ? '공을 잡았어요! 상대를 보고 클릭하면 던져요.' : '공을 잡았어요! 코트 안(파란 쪽 청팀 / 빨간 쪽 백팀)에 들어가서 던져요.');
+    }
+    balls.forEach(b=>act(b.m,()=>['피구공', b.state==='held'?'누가 들고 있어요':'클릭해서 줍기'],()=>grab(b)));
+    school.dodgeThrow=()=>{
+      if(st.held<0 || reading || searchOpen) return false;
+      const b=balls[st.held]; st.held=-1;
+      const cp=Math.cos(player.pitch), dx=-Math.sin(player.yaw)*cp, dy=Math.sin(player.pitch)+.1, dz=-Math.cos(player.yaw)*cp, sp=15;
+      Object.assign(b,{x:player.x+dx*.5, y:player.y+1.35, z:player.z+dz*.5, vx:dx*sp, vy:dy*sp, vz:dz*sp, state:'fly', live:true, holder:'', team:st.team, by:mp.name, byId:mp.id, last:mp.id}); clampIn(b);
+      send({dg:'t',b:b.i,x:r2(b.x),y:r2(b.y),z:r2(b.z),vx:r2(b.vx),vy:r2(b.vy),vz:r2(b.vz),tm:b.team,n:mp.name});
+      tone([320,220],.08,'triangle'); return true;
+    };
+    function step(b,dt){
+      if(b.state==='held'){
+        if(b.holder===mp.id){ const cp=Math.cos(player.pitch), fx=-Math.sin(player.yaw)*cp, fy=Math.sin(player.pitch), fz=-Math.cos(player.yaw)*cp, rx=Math.cos(player.yaw), rz=-Math.sin(player.yaw);
+          if(thirdPerson){ b.x=player.x-Math.sin(player.yaw)*.38+rx*.18; b.z=player.z-Math.cos(player.yaw)*.38+rz*.18; b.y=player.y+1.05; }
+          else { b.x=player.x+fx*.55+rx*.22; b.y=player.camY+fy*.55-.24; b.z=player.z+fz*.55+rz*.22; } }
+        else { const r=remotes.get(b.holder); if(r){ b.lostT=0; b.x=r.x-Math.sin(r.r)*.38; b.z=r.z-Math.cos(r.r)*.38; b.y=r.y+1.05; }
+          else if((b.lostT+=dt)>4){ Object.assign(b,{state:'rest',holder:'',vx:0,vy:0,vz:0,y:Y+R}); clampIn(b); } }
+        return; }
+      if(b.state!=='fly') return;
+      const n=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy,b.vz)*dt/.08)), h=dt/n; let fl=Y+R;
+      for(let k=0;k<n;k++){
+        const py=b.y; b.vy-=9.8*h; b.x+=b.vx*h; b.y+=b.vy*h; b.z+=b.vz*h;
+        const onStage=b.z>77.4-R && b.x>-27.4-R && b.x<-18.6+R; fl = onStage && py>=Y+.9+R-.02 ? Y+.9+R : Y+R;
+        if(onStage && b.y<Y+.9+R && py<Y+.9+R-.02){ b.z=77.4-R; b.vz=-Math.abs(b.vz)*.5; b.live=false; }   // the front of the stage
+        if(b.y<fl){ b.y=fl; if(b.vy<-1.5){ b.vy=-b.vy*.55; b.live=false; } else b.vy=0; const f=Math.max(0,1-2.5*h); b.vx*=f; b.vz*=f; }
+        if(b.y>yTop){ b.y=yTop; b.vy=-Math.abs(b.vy)*.5; b.live=false; }
+        if(b.x<bx0){ b.x=bx0; b.vx=Math.abs(b.vx)*.6; b.live=false; } else if(b.x>bx1){ b.x=bx1; b.vx=-Math.abs(b.vx)*.6; b.live=false; }
+        if(b.z<bz0){ b.z=bz0; b.vz=Math.abs(b.vz)*.6; b.live=false; } else if(b.z>bz1){ b.z=bz1; b.vz=-Math.abs(b.vz)*.6; b.live=false; }
+        if(b.x<railX && b.z>55.4-R && b.z<60.3+R && b.y<Y+1.0+R){ b.x=railX; b.vx=Math.abs(b.vx)*.5; b.live=false; }   // the stairwell rail
+      }
+      if(b.y<=fl+.002 && b.vy===0 && Math.hypot(b.vx,b.vz)<.12) Object.assign(b,{state:'rest',vx:0,vz:0,live:false});
+    }
+    const backIn=()=>{ Object.assign(player,{x:(C.x0+C.x1)/2+(Math.random()-.5)*4, z:st.team==='청'?(C.z0+C.zc)/2:(C.zc+C.z1)/2, vx:0, vz:0, seat:null}); };
+    function checkHit(b){
+      if(b.state!=='fly' || !b.live || b.byId===mp.id || st.out || !st.team || !b.team || b.team===st.team) return;
+      const cy=Math.max(player.y+.15,Math.min(player.y+1.65,b.y));
+      if(Math.hypot(b.x-player.x,b.y-cy,b.z-player.z)>R+.32) return;
+      Object.assign(b,{live:false, vx:-b.vx*.3, vy:Math.abs(b.vy)*.3+1, vz:-b.vz*.3});
+      send({dg:'h',b:b.i,v:mp.name,by:b.byId,bn:b.by,x:r2(b.x),y:r2(b.y),z:r2(b.z),vx:r2(b.vx),vy:r2(b.vy),vz:r2(b.vz)});
+      st.out=true; tone([220,150],.25,'sawtooth');
+      Object.assign(player,{x:C.x0+1.5+Math.random()*(C.x1-C.x0-3), z:st.team==='청'?C.z1+1.0:C.z0-1.0, vx:0, vz:0, seat:null});   // 외야: behind the other team's end line
+      toast(`💥 ${b.by} 님 공에 맞았어요! 아웃 → 상대편 뒤 외야로 나왔어요. 외야에서 상대를 맞히면 다시 들어가요.`);
+    }
+    function reset(fromNet){
+      for(const b of balls) Object.assign(b,home(b.i),{vx:0,vy:0,vz:0,state:'rest',holder:'',live:false,last:''});
+      st.held=-1; st.out=false;
+      if(inGym()){ tone([523,659,784],.12,'sine'); toast(fromNet?'🔄 친구가 새 경기를 시작했어요! 공이 가운데로 돌아갔어요.':'🔄 새 경기 시작! 공이 가운데로 돌아갔어요. 모두 코트 안으로!'); }
+    }
+    school.dodgeReset=()=>{ reset(false); send({dg:'r'}); };
+    school.dodgeRecv=m=>{
+      if(m.dg==='r'){ reset(true); return; }
+      const b=balls[m.b|0]; if(!b || (m.b!==0 && m.b!==1)) return;
+      const num=k=>typeof m[k]==='number' && isFinite(m[k]);
+      if(m.dg==='p'){ if(st.held===b.i){ if(m.id<mp.id){ st.held=-1; toast('친구가 먼저 공을 잡았어요.'); } else return; }
+        Object.assign(b,{state:'held',holder:m.id,live:false,lostT:0,last:m.id}); return; }
+      if(m.dg==='t'){ if(!['x','y','z','vx','vy','vz'].every(num)) return; if(st.held===b.i) st.held=-1;
+        Object.assign(b,{x:m.x,y:m.y,z:m.z,vx:m.vx,vy:m.vy,vz:m.vz,state:'fly',live:true,holder:'',team:TEAM[m.tm]?m.tm:'',by:String(m.n||'친구').slice(0,16),byId:m.id,last:m.id}); clampIn(b); return; }
+      if(m.dg==='h'){ b.live=false; if(['x','y','z','vx','vy','vz'].every(num) && b.state==='fly'){ Object.assign(b,{x:m.x,y:m.y,z:m.z,vx:m.vx,vy:m.vy,vz:m.vz}); clampIn(b); }
+        const v=String(m.v||'친구').slice(0,16), bn=String(m.bn||'친구').slice(0,16);
+        if(m.by===mp.id){ tone([784,988],.12,'sine'); if(st.out && st.team){ st.out=false; backIn(); toast(`🎉 외야에서 ${v} 님을 맞혔어요! 다시 내야로 들어왔어요.`); } else toast(`🎯 ${v} 님을 맞혔어요! 아웃!`); }
+        else if(inGym()) toast(`💥 ${v} 님 아웃! (${bn} 님이 던진 공)`);
+        return; }
+      if(m.dg==='s' && ['x','y','z'].every(num) && b.state!=='held' && (b.state==='rest' || Math.hypot(b.vx,b.vz)<.3)){ Object.assign(b,{x:m.x,y:m.y,z:m.z,vx:0,vy:0,vz:0,state:'rest',holder:'',last:m.id}); clampIn(b); }
+    };
+    let syncT=0, hudKey='';
+    school.dodgeUpdate=dt=>{
+      const g=inGym();
+      if(g){ if(!st.out) st.team=half(player.x,player.z); }
+      else if(st.team || st.out){ st.team=''; st.out=false; }
+      if(st.held>=0 && !g){ const b=balls[st.held]; st.held=-1; Object.assign(b,home(b.i),{state:'rest',holder:'',last:mp.id}); send({dg:'s',b:b.i,x:b.x,y:b.y,z:b.z}); toast('공은 강당에 두고 나왔어요.'); }
+      for(const b of balls){ step(b,dt); if(g) checkHit(b); b.m.position.set(b.x,b.y,b.z); }
+      if((syncT+=dt)>2){ syncT=0; for(const b of balls) if(b.state==='rest' && b.last===mp.id) send({dg:'s',b:b.i,x:r2(b.x),y:r2(b.y),z:r2(b.z)}); }
+      const txt = !g ? '' : (st.out ? `${TEAM[st.team]} · 외야 (아웃) — 상대를 맞히면 다시 들어가요` : st.team ? `${TEAM[st.team]} · 내야` : '🏐 피구: 코트 안에 들어가면 경기에 참여해요') + (st.held>=0 ? ' · 공 잡음 (클릭 = 던지기)' : '');
+      if(txt!==hudKey){ hudKey=txt; hud.textContent=txt; hud.hidden=!txt; }
+    };
+  }
   hooks.use=()=>{
     if(!started || auto || isFrozen()) return;
     if(hooks.elev && hooks.elev()) return;
@@ -5110,11 +5293,12 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   canvas.addEventListener('mousedown',e=>{
     if(e.button===2){ e.preventDefault(); if(!started||reading||searchOpen) return; if(!locked) mouse.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); const h=pick(); if(h && h.type==='tb'){ setHover(null); school.toggleDesk(h); return; } if(h && (h.type==='f'||h.type==='d')) takeBook(h); return; }
     if(e.button!==0||reading||!started) return;
-    if(locked){ const h=pick(); if(h) activate(h); return; }
+    if(locked){ if(school.dodgeThrow && school.dodgeThrow()) return; const h=pick(); if(h) activate(h); return; }
     dragging=true; moved=false; downX=lastX=e.clientX; downY=lastY=e.clientY;
   });
   addEventListener('mouseup',e=>{
     if(!dragging) return; dragging=false;
+    if(!moved && e.target===canvas && school.dodgeThrow && school.dodgeThrow()) return;
     if(!moved && e.target===canvas){ mouse.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); const h=pick(); if(h) activate(h); else tryLock(); }
   });
   canvas.addEventListener('mouseleave',()=>{ mouseInside=false; });
@@ -5122,7 +5306,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   canvas.addEventListener('touchstart',e=>{ if(reading||!started) return; const t=e.changedTouches[0]; tId=t.identifier; tx=t.clientX; ty=t.clientY; tT=performance.now(); tMoved=false; },{passive:true});
   canvas.addEventListener('touchmove',e=>{ for(const t of e.changedTouches) if(t.identifier===tId){ player.yaw-=(t.clientX-tx)*.005; player.pitch=Math.max(-1.4,Math.min(1.4,player.pitch-(t.clientY-ty)*.005)); if(Math.abs(t.clientX-tx)+Math.abs(t.clientY-ty)>2) tMoved=true; tx=t.clientX; ty=t.clientY; } e.preventDefault(); },{passive:false});
   // tap: use what is under the finger; press and hold (no drag): pick the book up, like a right-click
-  canvas.addEventListener('touchend',e=>{ for(const t of e.changedTouches) if(t.identifier===tId){ tId=null; if(!tMoved){ mouse.set(t.clientX/innerWidth*2-1,-(t.clientY/innerHeight)*2+1); const h=pick(); if(h){ if(performance.now()-tT>450 && (h.type==='f'||h.type==='d')) takeBook(h); else activate(h); } } } });
+  canvas.addEventListener('touchend',e=>{ for(const t of e.changedTouches) if(t.identifier===tId){ tId=null; if(!tMoved && school.dodgeThrow && school.dodgeThrow()) continue; if(!tMoved){ mouse.set(t.clientX/innerWidth*2-1,-(t.clientY/innerHeight)*2+1); const h=pick(); if(h){ if(performance.now()-tT>450 && (h.type==='f'||h.type==='d')) takeBook(h); else activate(h); } } } });
   // the joystick: forward/back and strafe from the knob offset; pushed to the rim it runs
   { const st=$('stick'), knob=$('knob'); let sid=null, cx=0, cy=0; const R=42;
     const set=(dx,dy)=>{ const l=Math.hypot(dx,dy), k=l>R?R/l:1; dx*=k; dy*=k; knob.style.transform=`translate(${dx}px,${dy}px)`; const m=Math.hypot(dx,dy)/R; touchMove.f = m<.15?0:-dy/R; touchMove.s = m<.15?0:dx/R; touchMove.run = m>.97; };
@@ -5222,7 +5406,8 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     if(thirdPerson){   // over the shoulder: pull the camera back along the view line, stopping short of walls and furniture
       const cp=Math.cos(player.pitch), fx=-Math.sin(player.yaw)*cp, fy=Math.sin(player.pitch), fz=-Math.cos(player.yaw)*cp, rx=Math.cos(player.yaw), rz=-Math.sin(player.yaw);
       const sf=school.floorAt(player.x,player.y,player.z);
-      const flo=player.y, ceilY = sf>=0 ? (sf-4)*SCH.ST+SCH.ST-.25 : player.z>RL+FACADE_T ? 99 : player.y>R4-1.2 ? RC : player.y>F2-1.2 ? C3 : player.y>FL-1.2 ? C2 : RH;   // stay between this floor and its ceiling
+      const hc=school.hallCeil(player.x,player.y,player.z);
+      const flo=player.y, ceilY = hc!==null ? hc : sf>=0 ? (sf-4)*SCH.ST+SCH.ST-.25 : player.z>RL+FACADE_T ? 99 : player.y>R4-1.2 ? RC : player.y>F2-1.2 ? C3 : player.y>FL-1.2 ? C2 : RH;   // stay between this floor and its ceiling
       const ok=(x,y,z)=> y>flo+.3 && y<ceilY-.2 && !blocked(x,z,y-1.2);
       // the shoulder pivot moves in when you stand with your side to a wall; then the camera backs off in small steps
       // from the head and stops at the first point a body could not stand, so it never ends up inside a wall
@@ -5276,7 +5461,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
 
     
     updateTV(dt,t);
-    mpUpdate(dt);
+    mpUpdate(dt); school.dodgeUpdate(dt);
     // live CCTV: one feed per frame while the reader is in the office or watching full screen
     ledMat.color.setHex((t%1.4)<.7?0xff2a2a:0x400808);
     feedN++;
@@ -5293,7 +5478,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       else if(avg<1/57 && pr<PR_MAX){ renderer.setPixelRatio(Math.min(PR_MAX,pr+.1)); renderer.setSize(innerWidth,innerHeight,false); } }
     if(cctvMode){ const c=cctvCams[ccView]; if(c.fl===undefined) c.fl=floorAtY(c.cam.position.y+.2); showFloor(c.fl); c.cam.layers.set(0); c.cam.layers.enable(1); c.cam.layers.enable(2+c.fl); }
     else if(school.cc.on) school.ccFrame(dt);
-    else { const sf=school.floorAt(player.x,player.y,player.z); showFloor(sf>=0?sf:floorAtY(player.y+.1)); }
+    else { const sf=school.floorAt(player.x,player.y,player.z); const hf=school.hallAt(player.x,player.y,player.z); showFloor(sf>=0?sf:hf>=0?hf:floorAtY(player.y+.1)); }
     { const near=player.z>SCH.WALL-14 || school.cc.on; if(near!==school.shown){ school.shown=near; for(const im of school.inst) im.visible=near; for(const t of school.tbSets) t.im.visible=near; school.exVisible(); } }
     school.bcFrame(dt);
     if(cctvMode){
