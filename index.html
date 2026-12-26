@@ -38,12 +38,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #mp kbd{font:inherit;font-size:11px;border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:0 4px;margin-left:2px}
 #zone{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(14px + env(safe-area-inset-top,0px));font-size:12.5px;color:var(--chalk);background:rgba(13,15,18,.6);padding:6px 12px;border-radius:999px;pointer-events:none;backdrop-filter:blur(6px);transition:opacity .3s}
 #zone:empty{opacity:0}
-#mini{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(86px + env(safe-area-inset-top,0px));width:156px;height:156px;border-radius:50%;background:rgba(13,15,18,.6);border:2px solid rgba(255,255,255,.35);box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:3;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#mini{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(86px + env(safe-area-inset-top,0px));width:156px;height:156px;border-radius:50%;background:#dfe6ea;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:3;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #mini.big{width:300px;height:300px}
-#mini.pretty{border-radius:18px;background:none;border-color:rgba(255,255,255,.85)}
-#fullmap.pretty{background:none}
 #mini[hidden]{display:none}
-#fullmap{position:fixed;inset:0;width:100%;height:100%;background:#14171c;touch-action:none}
+#fullmap{position:fixed;inset:0;width:100%;height:100%;background:#dfe6ea;touch-action:none}
 #fullmap[hidden],#fullUi[hidden]{display:none}
 #fullUi{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;z-index:5}
 #fullUi button{font:700 14px var(--ui);color:#fff;background:rgba(13,15,18,.72);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px);touch-action:manipulation}
@@ -5650,40 +5648,52 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     else if(ny-gnd>.02) player.ground=false;
     player.y=ny;
   }
-  // ---- minimap and full map: where a body can stand on this level, sampled from the same blocked() the player
-  // walks by, so the library floors, the school and the streets all show up without separate map data.
-  // The minimap is heading-up and cached in half-metre cells around you; the full map (Tab) is north-up, covers the
-  // whole neighbourhood in one-metre cells and replaces the 3D view while it is open.
+  // ---- minimap and full map, drawn like a street map: flat colours, no light or shadow.
+  // Ground: the neighbourhood is photographed once from straight above and every pixel is reduced to one of five
+  // colours (road, pavement, grass and trees, sand, the red school zone). Over it go cells sampled from the same
+  // blocked() the player walks by: buildings as outlined blocks outdoors, floor and walls indoors, and a dim veil
+  // over what is not on your storey. The minimap is heading-up in half-metre cells around you; the full map (Tab)
+  // is north-up in one-metre cells over the whole town and replaces the 3D view while it is open.
   // North: the town was turned so 테크노4로 runs along x. On the real map 관평초 lies north-west of the library, which is
   // +z here, so true north is 52° clockwise of +z.
   const mini=(()=>{
     const cv=$('mini'), cx=cv.getContext('2d'), CELL=.5, N=128, H=N/2, BUDGET=LOW?160:500;
     const NB=52*Math.PI/180, NX=-Math.sin(NB), NZ=Math.cos(NB), NA=Math.atan2(-NX,-NZ);   // north in the world; the turn that puts it up
+    const abgr=(h,a=255)=>((a<<24)|((h&255)<<16)|(h&0xff00)|(h>>16))>>>0;
+    const C={ road:0xfbfbf8, pave:0xe9e6dc, grass:0xc5e0b0, sand:0xeedfb6, red:0xeda48f, floor:0xfff8ea, wall:0x6f7888, bld:0xd8d1c5, edge:0xa69c8d, bg:'#dfe6ea' };
+    const K_FLOOR=abgr(C.floor), K_WALL=abgr(C.wall), K_BLD=abgr(C.bld), K_EDGE=abgr(C.edge), K_VOID=abgr(0x1b2430,120), K_OUT=1;   // K_OUT: open ground, left clear (alpha 0)
+    // is this spot inside a building on the storey the feet are on?
+    const inside=(x,z,f)=> (Math.abs(x)<RW+.45 && Math.abs(z)<RL+.45) || (f>F2-1.2 && x>ANX_X0-.4 && x<=-RW && z>ANX_Z0-.4 && z<ANX_Z1+.4) || school.floorAt(x,f,z)>=0 || school.hallAt(x,f,z)>=0;
+    // out of doors only something solid is a building; ground you simply may not walk on (the school yard) stays ground
+    const solidAt=(x,z,f)=>{ for(const c of colliders) if(inXZ(c,x,z,.25) && c.y1>f+STEP && c.y0<f+HEAD) return true; return false; };
+    const cell=(x,z,f)=> blocked(x,z,f) ? (inside(x,z,f) ? K_WALL : f>1.5 ? K_VOID : solidAt(x,z,f) ? K_BLD : K_OUT) : inside(x,z,f) ? K_FLOOR : K_OUT;
+    // darken the rim of every building block
+    const outline=(px,n)=>{ for(let j=1;j<n-1;j++) for(let i=1,k=j*n+1;i<n-1;i++,k++){ const v=px[k]; if(v!==K_BLD && v!==K_EDGE) continue;
+      const o=w=>w===K_OUT||w===K_FLOOR||w===K_WALL; px[k]= o(px[k-1])||o(px[k+1])||o(px[k-n])||o(px[k+n]) ? K_EDGE : K_BLD; } };
+    // the ground, once: an orthographic shot of the town from above, posterised
+    const GN=848, GM=212, ground=document.createElement('canvas'); ground.width=ground.height=GN; let gotGround=false;
+    function shootGround(){
+      gotGround=true;
+      const rt=new THREE.WebGLRenderTarget(GN,GN), cam=new THREE.OrthographicCamera(-GM,GM,GM,-GM,1,260), buf=new Uint8Array(GN*GN*4);
+      rt.texture.encoding=THREE.sRGBEncoding; cam.position.set(0,130,0); cam.up.set(0,0,-1); cam.lookAt(0,0,0); cam.layers.set(0);
+      const fig=myFig.g.visible, sh=sun.castShadow, fn=scene.fog.near, ff=scene.fog.far; myFig.g.visible=false; sun.castShadow=false; scene.fog.near=1e5; scene.fog.far=2e5;
+      renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.readRenderTargetPixels(rt,0,0,GN,GN,buf); renderer.setRenderTarget(null);
+      myFig.g.visible=fig; sun.castShadow=sh; scene.fog.near=fn; scene.fog.far=ff; rt.dispose();
+      const g=ground.getContext('2d'), im=g.createImageData(GN,GN), out=new Uint32Array(im.data.buffer);
+      const road=abgr(C.road), pave=abgr(C.pave), grass=abgr(C.grass), sand=abgr(C.sand), red=abgr(C.red);
+      for(let j=0;j<GN;j++) for(let i=0;i<GN;i++){ const q=((GN-1-j)*GN+i)*4, r=buf[q], gg=buf[q+1], bb=buf[q+2], l=(r+gg+bb)/3;
+        out[j*GN+i] = r>gg+34 && r>bb+34 ? red : gg>r+6 && gg>bb+14 ? grass : r>bb+26 && gg>bb+10 && l>150 ? sand : l<180 && Math.abs(r-bb)<24 ? road : pave; }
+      g.putImageData(im,0,0);
+    }
+    const drawGround=(g,sc)=>g.drawImage(ground,(-GM-player.x)*sc,(-GM-player.z)*sc,2*GM*sc,2*GM*sc);   // in a context centred on you
     const off=document.createElement('canvas'); off.width=off.height=N;
     const ox=off.getContext('2d'), img=ox.createImageData(N,N), px=new Uint32Array(img.data.buffer), cache=new Map();
-    // 고화질: the map is the real scene seen from straight above (an orthographic camera drawn into the map's corner of
-    // the 3D canvas), with the sampled walls laid over it indoors, where the cut through the storey leaves walls hollow.
-    // 저사양 모드 keeps the flat two-colour map and never renders the scene twice.
-    const PRETTY=!LOW, FREE=PRETTY?0:0xf0d6e4eb, WALL=PRETTY?0x80282320:0xf0302a28, FFREE=PRETTY?0:0xffd6e4eb, FWALL=PRETTY?0x90282320:0xff3a332f;   // ABGR
-    const mcam=new THREE.OrthographicCamera(-1,1,1,-1,.05,300);
-    const indoor=()=> school.floorAt(player.x,player.y,player.z)>=0 || school.hallAt(player.x,player.y,player.z)>=0 || !(player.z>RL+FACADE_T || town.has(player.x,player.z,player.y));
-    // draw the scene from above into a rectangle of the 3D canvas (CSS pixels, y from the bottom); up = the world direction at the top
-    function shoot(ind,upx,upz,hw,hh,vx,vy,vw,vh){
-      mcam.left=-hw; mcam.right=hw; mcam.top=hh; mcam.bottom=-hh;
-      const y = ind ? player.y+2.15 : player.y+120; mcam.near = ind ? .02 : 1; mcam.far = ind ? 3.6 : 220;   // indoors: cut below the ceiling
-      mcam.up.set(upx,0,upz); mcam.position.set(player.x,y,player.z); mcam.lookAt(player.x,y-1,player.z); mcam.updateProjectionMatrix();
-      mcam.layers.mask=camera.layers.mask; mcam.layers.disable(1);
-      const fig=myFig.g.visible; myFig.g.visible=false;
-      renderer.setScissorTest(true); renderer.setScissor(vx,vy,vw,vh); renderer.setViewport(vx,vy,vw,vh); renderer.render(scene,mcam);
-      renderer.setScissorTest(false); renderer.setViewport(0,0,innerWidth,innerHeight); myFig.g.visible=fig;
-    }
-    cv.classList.toggle('pretty',PRETTY); $('fullmap').classList.toggle('pretty',PRETTY);
     const order=[]; for(let j=-H;j<H;j++) for(let i=-H;i<H;i++) if(i*i+j*j<=H*H) order.push([i,j,i*i+j*j]); order.sort((a,b)=>a[2]-b[2]);
     let mode=+(localStorage.getItem('gwanpyeong-minimap')||1), feet=1e9, ci=1e9, cj=1e9, scan=0, dirty=true, size=0, full=false;
     // full map: a fixed window over the town
     const fv=$('fullmap'), fx=fv.getContext('2d'), FN=424, FH=FN/2, fo=document.createElement('canvas'); fo.width=fo.height=FN;
     const fox=fo.getContext('2d'), fimg=fox.createImageData(FN,FN), fpx=new Uint32Array(fimg.data.buffer);
-    let fOrder=null, fScan=0, fDirty=true, fRange=110, fW=0, fH=0;
+    let fOrder=null, fScan=0, fDirty=true, fRange=110, fW=0, fH=0, fPut=0;
     const fReset=()=>{ fpx.fill(0); fScan=0; fDirty=true; const pi=Math.floor(player.x)+FH, pj=Math.floor(player.z)+FH;
       if(!fOrder){ fOrder=new Uint32Array(FN*FN); for(let k=0;k<FN*FN;k++) fOrder[k]=k; }
       const d=new Float32Array(FN*FN); for(let k=0;k<FN*FN;k++){ const i=k%FN-pi, j=(k/FN|0)-pj; d[k]=i*i+j*j; }
@@ -5699,74 +5709,72 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const zoom=k=>{ fRange=Math.min(320,Math.max(30,fRange*k)); };
     $('fmIn').addEventListener('click',()=>zoom(1/1.4)); $('fmOut').addEventListener('click',()=>zoom(1.4));
     addEventListener('wheel',e=>{ if(!full) return; e.preventDefault(); zoom(e.deltaY>0?1.15:1/1.15); },{passive:false});   // on the window: with the pointer locked the wheel goes to the 3D canvas
-    const arrow=(g,x,y,a,k)=>{ g.save(); g.translate(x,y); g.rotate(a); g.beginPath(); g.moveTo(0,-8*k); g.lineTo(5.5*k,6*k); g.lineTo(0,3*k); g.lineTo(-5.5*k,6*k); g.closePath();
-      g.fillStyle='#2f6fd6'; g.fill(); g.lineWidth=1.5*k; g.strokeStyle='#fff'; g.stroke(); g.restore(); };
+    // you: a soft view cone and an arrow
+    const me=(g,x,y,a,k)=>{ g.save(); g.translate(x,y); g.rotate(a);
+      const gr=g.createRadialGradient(0,0,0,0,0,46*k); gr.addColorStop(0,'rgba(47,111,214,.38)'); gr.addColorStop(1,'rgba(47,111,214,0)');
+      g.beginPath(); g.moveTo(0,0); g.arc(0,0,46*k,-Math.PI/2-.62,-Math.PI/2+.62); g.closePath(); g.fillStyle=gr; g.fill();
+      g.beginPath(); g.arc(0,0,8.5*k,0,7); g.fillStyle='#fff'; g.shadowColor='rgba(0,0,0,.35)'; g.shadowBlur=4*k; g.fill(); g.shadowBlur=0;
+      g.beginPath(); g.moveTo(0,-6*k); g.lineTo(4.4*k,4.4*k); g.lineTo(0,2.2*k); g.lineTo(-4.4*k,4.4*k); g.closePath(); g.fillStyle='#2f6fd6'; g.fill(); g.restore(); };
+    const dot=(g,x,y,r,col,same,k)=>{ g.beginPath(); g.arc(x,y,r,0,7); if(same){ g.fillStyle=col; g.fill(); g.lineWidth=1.5*k; g.strokeStyle='#fff'; g.stroke(); } else { g.lineWidth=2*k; g.strokeStyle=col; g.stroke(); } };
     function drawFull(){
-      const t0=performance.now(), ind=indoor(), mask=!PRETTY||ind;
-      if(mask) while(fScan<fOrder.length && performance.now()-t0<(LOW?5:9)){ for(let n=0;n<200 && fScan<fOrder.length;n++,fScan++){ const k=fOrder[fScan];
-        fpx[k]=blocked(k%FN-FH+.5,(k/FN|0)-FH+.5,feet)?FWALL:FFREE; } fDirty=true; }
-      if(fDirty){ fDirty=false; fox.putImageData(fimg,0,0); }
+      const t0=performance.now();
+      while(fScan<fOrder.length && performance.now()-t0<(LOW?5:9)){ for(let n=0;n<200 && fScan<fOrder.length;n++,fScan++){ const k=fOrder[fScan]; fpx[k]=cell(k%FN-FH+.5,(k/FN|0)-FH+.5,feet); } fDirty=true; }
+      if(fDirty && (fScan>=fOrder.length || t0-fPut>350)){ fDirty=false; fPut=t0; outline(fpx,FN); fox.putImageData(fimg,0,0); }
       const dpr=Math.min(2,devicePixelRatio||1), W=Math.round(innerWidth*dpr), Hh=Math.round(innerHeight*dpr);
       if(W!==fW || Hh!==fH){ fW=fv.width=W; fH=fv.height=Hh; }
       const sc=Math.min(W,Hh)/2/fRange, c=Math.cos(NA), s=Math.sin(NA), X0=W/2, Y0=Hh/2;
       const at=(wx,wz)=>{ const dx=(wx-player.x)*sc, dz=(wz-player.z)*sc; return [X0+dx*c-dz*s, Y0+dx*s+dz*c]; };
-      fx.setTransform(1,0,0,1,0,0);
-      if(PRETTY){ fx.clearRect(0,0,W,Hh); shoot(ind,NX,NZ,W/2/sc,Hh/2/sc,0,0,innerWidth,innerHeight); } else { fx.fillStyle='#14171c'; fx.fillRect(0,0,W,Hh); }
-      if(mask){ fx.save(); fx.translate(X0,Y0); fx.rotate(NA); fx.imageSmoothingEnabled=sc<6; fx.drawImage(fo,(-FH-player.x)*sc,(-FH-player.z)*sc,FN*sc,FN*sc); fx.restore(); }
+      fx.setTransform(1,0,0,1,0,0); fx.fillStyle=C.bg; fx.fillRect(0,0,W,Hh);
+      fx.save(); fx.translate(X0,Y0); fx.rotate(NA); fx.imageSmoothingEnabled=true; drawGround(fx,sc); fx.drawImage(fo,(-FH-player.x)*sc,(-FH-player.z)*sc,FN*sc,FN*sc); fx.restore();
       // names of the places on the ground
       fx.textAlign='center'; fx.textBaseline='middle'; fx.lineJoin='round';
-      if(feet<1.5){ fx.font=`700 ${12*dpr}px "Noto Sans KR",sans-serif`; fx.lineWidth=3*dpr;
+      if(feet<1.5){ fx.font=`700 ${12*dpr}px "Noto Sans KR",sans-serif`; fx.lineWidth=3.5*dpr;
         const names=[[0,0,'관평도서관'],[(SCH.X0+SCH.X1)/2,(SCH.Z0+SCH.Z1)/2,'대전관평초등학교']];
         { const g=new Map(); for(const p of town.places) if(p.label && !/상가$/.test(p.label)){ const e=g.get(p.label)||[0,0,0]; e[0]+=(p.x0+p.x1)/2; e[1]+=(p.z0+p.z1)/2; e[2]++; g.set(p.label,e); }
           for(const [t,e] of g) names.push([e[0]/e[2],e[1]/e[2],t]); }   // one name for a cluster of houses
-        for(const [wx,wz,t] of names){ const [x,y]=at(wx,wz); if(x<-80*dpr||x>W+80*dpr||y<0||y>Hh) continue; fx.strokeStyle='rgba(20,23,28,.9)'; fx.strokeText(t,x,y); fx.fillStyle='#fff'; fx.fillText(t,x,y); } }
-      fx.font=`600 ${11*dpr}px "Noto Sans KR",sans-serif`; fx.lineWidth=3*dpr;
-      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z), same=Math.abs(r.y-player.y)<1.6; fx.beginPath(); fx.arc(x,y,(same?5:4)*dpr,0,7);
-        if(same){ fx.fillStyle=r.color||'#ffd24a'; fx.fill(); fx.lineWidth=1.5*dpr; fx.strokeStyle='#fff'; fx.stroke(); } else { fx.lineWidth=2*dpr; fx.strokeStyle=r.color||'#ffd24a'; fx.stroke(); }
-        fx.lineWidth=3*dpr; fx.strokeStyle='rgba(20,23,28,.9)'; fx.strokeText(r.name||'',x,y-13*dpr); fx.fillStyle='#fff'; fx.fillText(r.name||'',x,y-13*dpr); }
-      arrow(fx,X0,Y0,NA-player.yaw,1.5*dpr);
+        for(const [wx,wz,t] of names){ const [x,y]=at(wx,wz); if(x<-80*dpr||x>W+80*dpr||y<0||y>Hh) continue; fx.strokeStyle='rgba(255,255,255,.92)'; fx.strokeText(t,x,y); fx.fillStyle='#3d4653'; fx.fillText(t,x,y); } }
+      fx.font=`600 ${11*dpr}px "Noto Sans KR",sans-serif`;
+      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z), same=Math.abs(r.y-player.y)<1.6; dot(fx,x,y,(same?5:4)*dpr,r.color||'#ffd24a',same,dpr);
+        fx.lineWidth=3*dpr; fx.strokeStyle='rgba(255,255,255,.92)'; fx.strokeText(r.name||'',x,y-13*dpr); fx.fillStyle='#3d4653'; fx.fillText(r.name||'',x,y-13*dpr); }
+      me(fx,X0,Y0,NA-player.yaw,1.5*dpr);
       // compass and scale
-      { const k=dpr, x=48*k, y=140*k; fx.fillStyle='rgba(13,15,18,.7)'; fx.beginPath(); fx.arc(x,y,26*k,0,7); fx.fill();
-        fx.beginPath(); fx.moveTo(x,y-18*k); fx.lineTo(x+6*k,y); fx.lineTo(x-6*k,y); fx.closePath(); fx.fillStyle='#ff6b5a'; fx.fill();
-        fx.beginPath(); fx.moveTo(x,y+18*k); fx.lineTo(x+6*k,y); fx.lineTo(x-6*k,y); fx.closePath(); fx.fillStyle='#e8e2d8'; fx.fill();
-        fx.font=`800 ${11*k}px sans-serif`; fx.fillStyle='#fff'; fx.fillText('N',x,y-34*k);
-        const m=[10,20,50,100].find(v=>v*sc>70*k)||100, bx=24*k, by=192*k; fx.fillStyle='#fff'; fx.fillRect(bx,by,m*sc,3*k); fx.fillRect(bx,by-5*k,2*k,8*k); fx.fillRect(bx+m*sc-2*k,by-5*k,2*k,8*k);
-        fx.font=`600 ${11*k}px sans-serif`; fx.textAlign='left'; fx.fillText(m+' m',bx+m*sc+8*k,by+1*k); }
+      { const k=dpr, x=48*k, y=140*k; fx.fillStyle='rgba(255,255,255,.92)'; fx.shadowColor='rgba(0,0,0,.25)'; fx.shadowBlur=8*k; fx.beginPath(); fx.arc(x,y,26*k,0,7); fx.fill(); fx.shadowBlur=0;
+        fx.beginPath(); fx.moveTo(x,y-18*k); fx.lineTo(x+6*k,y); fx.lineTo(x-6*k,y); fx.closePath(); fx.fillStyle='#e5533d'; fx.fill();
+        fx.beginPath(); fx.moveTo(x,y+18*k); fx.lineTo(x+6*k,y); fx.lineTo(x-6*k,y); fx.closePath(); fx.fillStyle='#c3c9d1'; fx.fill();
+        fx.font=`800 ${11*k}px sans-serif`; fx.lineWidth=3*k; fx.strokeStyle='rgba(255,255,255,.92)'; fx.strokeText('N',x,y-36*k); fx.fillStyle='#e5533d'; fx.fillText('N',x,y-36*k);
+        const m=[10,20,50,100].find(v=>v*sc>70*k)||100, bx=24*k, by=192*k; fx.fillStyle='#3d4653'; fx.fillRect(bx,by,m*sc,3*k); fx.fillRect(bx,by-5*k,2*k,8*k); fx.fillRect(bx+m*sc-2*k,by-5*k,2*k,8*k);
+        fx.font=`600 ${11*k}px sans-serif`; fx.textAlign='left'; fx.strokeText(m+' m',bx+m*sc+8*k,by+1*k); fx.fillText(m+' m',bx+m*sc+8*k,by+1*k); }
     }
     function update(){
       if(!started) return;
       if(full && (reading||searchOpen)) setFull(false);
       if(cv.hidden && fv.hidden){ if(mode||full) apply(); if(cv.hidden && fv.hidden) return; }
+      if(!gotGround) shootGround();
       // which level: follow the feet once they are on the ground, so a jump does not wipe the map
       if((player.ground || player.seat || town.driving()) && Math.abs(player.y-feet)>.7){ feet=player.y; cache.clear(); scan=0; dirty=true; if(full) fReset(); }
       if(full) return drawFull();
       const i0=Math.floor(player.x/CELL), j0=Math.floor(player.z/CELL);
       if(i0!==ci || j0!==cj){ ci=i0; cj=j0; scan=0; dirty=true; if(cache.size>90000) cache.clear(); }
-      const ind=indoor(), mask=!PRETTY||ind;
-      if(mask) for(let n=0; scan<order.length && n<BUDGET; scan++){ const o=order[scan], k=(ci+o[0]+32768)*65536+(cj+o[1]+32768);
-        if(!cache.has(k)){ cache.set(k, blocked((ci+o[0]+.5)*CELL,(cj+o[1]+.5)*CELL,feet)?WALL:FREE); n++; dirty=true; } }
-      if(mask && dirty){ dirty=false; px.fill(0);
+      for(let n=0; scan<order.length && n<BUDGET; scan++){ const o=order[scan], k=(ci+o[0]+32768)*65536+(cj+o[1]+32768);
+        if(!cache.has(k)){ cache.set(k, cell((ci+o[0]+.5)*CELL,(cj+o[1]+.5)*CELL,feet)); n++; dirty=true; } }
+      if(dirty){ dirty=false; px.fill(0);
         for(const o of order){ const v=cache.get((ci+o[0]+32768)*65536+(cj+o[1]+32768)); if(v) px[(o[1]+H)*N+o[0]+H]=v; }
-        ox.putImageData(img,0,0); }
+        outline(px,N); ox.putImageData(img,0,0); }
       const css=cv.clientWidth, dpr=Math.min(2,devicePixelRatio||1), W=Math.round(css*dpr);
       if(W!==size){ size=W; cv.width=cv.height=W; }
       const R=W/2, range=mode===2?30:17, sc=R/range, yaw=player.yaw, c=Math.cos(yaw), s=Math.sin(yaw);
       cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,W,W);
-      if(PRETTY){ const b=cv.getBoundingClientRect(), bw=cv.clientLeft; shoot(ind,-s,-c,range,range,b.left+bw,innerHeight-b.bottom+bw,css,css); }
-      if(mask){ cx.save(); cx.beginPath(); if(PRETTY) cx.rect(0,0,W,W); else cx.arc(R,R,R,0,7); cx.clip();
-        cx.translate(R,R); cx.rotate(yaw); cx.imageSmoothingEnabled=true;
-        const m=sc*CELL; cx.drawImage(off, (-H-(player.x/CELL-ci))*m, (-H-(player.z/CELL-cj))*m, N*m, N*m);
-        cx.restore(); }
+      cx.save(); cx.beginPath(); cx.arc(R,R,R,0,7); cx.clip(); cx.fillStyle=C.bg; cx.fillRect(0,0,W,W);
+      cx.translate(R,R); cx.rotate(yaw); cx.imageSmoothingEnabled=true; drawGround(cx,sc);
+      const m=sc*CELL; cx.drawImage(off, (-H-(player.x/CELL-ci))*m, (-H-(player.z/CELL-cj))*m, N*m, N*m);
+      cx.restore();
       const at=(wx,wz)=>{ const dx=(wx-player.x)*sc, dz=(wz-player.z)*sc; return [R+dx*c-dz*s, R+dx*s+dz*c]; };
       // the others on this level (hollow rings for those above or below)
-      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z), d=PRETTY?Math.max(Math.abs(x-R),Math.abs(y-R)):Math.hypot(x-R,y-R); if(d>R-4*dpr) continue;
-        const same=Math.abs(r.y-player.y)<1.6; cx.beginPath(); cx.arc(x,y,(same?3.6:3)*dpr,0,7);
-        if(same){ cx.fillStyle=r.color||'#ffd24a'; cx.fill(); cx.lineWidth=1.2*dpr; cx.strokeStyle='#fff'; cx.stroke(); }
-        else { cx.lineWidth=1.6*dpr; cx.strokeStyle=r.color||'#ffd24a'; cx.stroke(); } }
-      // true north on the rim, you in the middle
-      { const ux=NX*c-NZ*s, uy=NX*s+NZ*c, k=(R-10*dpr)/(PRETTY?Math.max(Math.abs(ux),Math.abs(uy)):1), nx=R+ux*k, ny=R+uy*k; cx.font=`700 ${10*dpr}px sans-serif`; cx.textAlign='center'; cx.textBaseline='middle';
-        cx.fillStyle='rgba(13,15,18,.75)'; cx.beginPath(); cx.arc(nx,ny,7*dpr,0,7); cx.fill(); cx.fillStyle='#ff6b5a'; cx.fillText('N',nx,ny+.5*dpr); }
-      arrow(cx,R,R,0,dpr);
+      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z); if(Math.hypot(x-R,y-R)>R-4*dpr) continue; const same=Math.abs(r.y-player.y)<1.6; dot(cx,x,y,(same?3.8:3)*dpr,r.color||'#ffd24a',same,dpr); }
+      me(cx,R,R,0,dpr);
+      // true north on the rim
+      { const k=R-10*dpr, nx=R+(NX*c-NZ*s)*k, ny=R+(NX*s+NZ*c)*k; cx.font=`800 ${10*dpr}px sans-serif`; cx.textAlign='center'; cx.textBaseline='middle';
+        cx.fillStyle='#fff'; cx.beginPath(); cx.arc(nx,ny,7.5*dpr,0,7); cx.fill(); cx.fillStyle='#e5533d'; cx.fillText('N',nx,ny+.5*dpr); }
     }
     return {update, apply, full:()=>full, close:()=>setFull(false)};
   })();
