@@ -41,6 +41,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #mini{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(86px + env(safe-area-inset-top,0px));width:156px;height:156px;border-radius:50%;background:rgba(13,15,18,.6);border:2px solid rgba(255,255,255,.35);box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:3;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #mini.big{width:300px;height:300px}
 #mini[hidden]{display:none}
+#fullmap{position:fixed;inset:0;width:100%;height:100%;background:#14171c;touch-action:none}
+#fullmap[hidden],#fullUi[hidden]{display:none}
+#fullUi{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;z-index:5}
+#fullUi button{font:700 14px var(--ui);color:#fff;background:rgba(13,15,18,.72);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px);touch-action:manipulation}
 @media (max-width:720px),(max-height:520px){#mini{width:112px;height:112px}#mini.big{width:min(240px,60vw,60vh);height:min(240px,60vw,60vh)}}
 #legend{background:rgba(40,36,32,.5);padding:8px 12px;border-radius:12px;backdrop-filter:blur(6px);color:#e8e2d8!important;position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font-size:12px;color:var(--mist);line-height:1.9;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 #legend #lgBody{margin-top:6px;display:grid;gap:3px}
@@ -317,10 +321,12 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 </style>
 
 <canvas id="c" aria-label="3D 도서관 내부"></canvas>
+<canvas id="fullmap" hidden aria-label="전체 지도"></canvas>
 <div id="brand"><b>관평도서관</b><small>GWANPYEONG LIBRARY</small></div>
 <div id="zone"></div>
 <div id="mp"></div>
 <canvas id="mini" hidden aria-label="미니맵"></canvas>
+<div id="fullUi" hidden><button id="fmIn" aria-label="확대">＋</button><button id="fmOut" aria-label="축소">－</button><button id="fmClose" aria-label="전체 지도 닫기">✕ 닫기</button></div>
 <div id="cross" style="display:none"></div>
 <div id="tip"><b id="tipTitle"></b><span id="tipSub"></span></div>
 <div id="legend"><div id="lgHead"><kbd>H</kbd> 조작법 <span id="lgState">보기</span></div><div id="lgBody" hidden>
@@ -330,7 +336,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
   <div><kbd>우클릭</kbd> 책 들기 · <kbd>R</kbd> 읽기 · <kbd>Q</kbd> 제자리에</div>
   <div>의자·벤치 클릭 앉기 · 사다리 마주 보고 <kbd>W</kbd> · <kbd>E</kbd> 문</div>
   <div><kbd>N</kbd> 내 이름 바꾸기 · <kbd>M</kbd> 내 모습(아바타) 바꾸기 · <kbd>V</kbd> 1인칭/3인칭 시점</div>
-  <div><kbd>T</kbd> 미니맵 작게 / 크게 / 끄기 (지도를 눌러도 돼요)</div>
+  <div><kbd>T</kbd> 미니맵 작게 / 크게 / 끄기 · <kbd>Tab</kbd> 전체 지도 (미니맵을 눌러도 돼요)</div>
   <div>🚗 4층 관리실 차 키를 가지면 <kbd>C</kbd> 차 만들기·부르기 · 차 옆 <kbd>E</kbd> 타기/내리기 · <kbd>B</kbd> 경적</div>
   <div style="opacity:.7">동네 지도 © OpenStreetMap contributors</div>
 </div></div>
@@ -540,6 +546,7 @@ addEventListener('keydown', e=>{
   if(e.code==='KeyM' && hooks.relook && !e.repeat && started) hooks.relook();
   if(e.code==='KeyV' && hooks.view && !e.repeat && started) hooks.view();
   if(e.code==='KeyT' && hooks.map && !e.repeat && started) hooks.map();
+  if(e.code==='Tab' && hooks.fullmap && started && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'')){ e.preventDefault(); if(!e.repeat) hooks.fullmap(); }
   if(/^Digit[1-4]$/.test(e.code) && hooks.elevPick && !e.repeat && started) hooks.elevPick(+e.code.slice(5)-1);
   if(e.code==='KeyC' && !e.repeat && hooks.car && started) hooks.car();
   if(e.code==='KeyB' && !e.repeat && hooks.horn) hooks.horn();
@@ -5564,7 +5571,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   tap('tRead',()=>hooks.read && hooks.read());
   tap('tDrop',()=>hooks.drop && hooks.drop());
   tap('tView',()=>hooks.view && hooks.view());
-  tap('tMap',()=>hooks.map && hooks.map());
+  tap('tMap',()=>hooks.mapTouch && hooks.mapTouch());
   tap('tName',()=>hooks.rename && hooks.rename());
   tap('tLook',()=>hooks.relook && hooks.relook());
 
@@ -5641,24 +5648,79 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     else if(ny-gnd>.02) player.ground=false;
     player.y=ny;
   }
-  // ---- minimap: a heading-up radar of where a body can stand on this level, sampled from the same blocked() the
-  // player walks by, so the library floors, the school and the streets all show up without separate map data.
-  // Cells are cached per level and filled a few hundred a frame, nearest first.
+  // ---- minimap and full map: where a body can stand on this level, sampled from the same blocked() the player
+  // walks by, so the library floors, the school and the streets all show up without separate map data.
+  // The minimap is heading-up and cached in half-metre cells around you; the full map (Tab) is north-up, covers the
+  // whole neighbourhood in one-metre cells and replaces the 3D view while it is open.
+  // North: the town was turned so 테크노4로 runs along x. On the real map 관평초 lies north-west of the library, which is
+  // +z here, so true north is 52° clockwise of +z.
   const mini=(()=>{
     const cv=$('mini'), cx=cv.getContext('2d'), CELL=.5, N=128, H=N/2, BUDGET=LOW?160:500;
+    const NB=52*Math.PI/180, NX=-Math.sin(NB), NZ=Math.cos(NB), NA=Math.atan2(-NX,-NZ);   // north in the world; the turn that puts it up
     const off=document.createElement('canvas'); off.width=off.height=N;
     const ox=off.getContext('2d'), img=ox.createImageData(N,N), px=new Uint32Array(img.data.buffer), cache=new Map();
     const FREE=0xf0d6e4eb, WALL=0xf0302a28;   // ABGR
     const order=[]; for(let j=-H;j<H;j++) for(let i=-H;i<H;i++) if(i*i+j*j<=H*H) order.push([i,j,i*i+j*j]); order.sort((a,b)=>a[2]-b[2]);
-    let mode=+(localStorage.getItem('gwanpyeong-minimap')||1), feet=1e9, ci=1e9, cj=1e9, scan=0, dirty=true, size=0;
-    const apply=()=>{ cv.hidden=!mode||!started; cv.classList.toggle('big',mode===2); size=0; };
-    const cycle=()=>{ mode=(mode+1)%3; localStorage.setItem('gwanpyeong-minimap',mode); apply(); if(!mode) toast('미니맵을 껐어요 · T 키로 다시 켜기'); };
-    hooks.map=cycle;
-    cv.addEventListener('click',e=>{ e.stopPropagation(); mode=mode===2?1:2; localStorage.setItem('gwanpyeong-minimap',mode); apply(); });
+    let mode=+(localStorage.getItem('gwanpyeong-minimap')||1), feet=1e9, ci=1e9, cj=1e9, scan=0, dirty=true, size=0, full=false;
+    // full map: a fixed window over the town
+    const fv=$('fullmap'), fx=fv.getContext('2d'), FN=424, FH=FN/2, fo=document.createElement('canvas'); fo.width=fo.height=FN;
+    const fox=fo.getContext('2d'), fimg=fox.createImageData(FN,FN), fpx=new Uint32Array(fimg.data.buffer);
+    let fOrder=null, fScan=0, fDirty=true, fRange=110, fW=0, fH=0;
+    const fReset=()=>{ fpx.fill(0); fScan=0; fDirty=true; const pi=Math.floor(player.x)+FH, pj=Math.floor(player.z)+FH;
+      if(!fOrder){ fOrder=new Uint32Array(FN*FN); for(let k=0;k<FN*FN;k++) fOrder[k]=k; }
+      const d=new Float32Array(FN*FN); for(let k=0;k<FN*FN;k++){ const i=k%FN-pi, j=(k/FN|0)-pj; d[k]=i*i+j*j; }
+      fOrder.sort((a,b)=>d[a]-d[b]); };   // nearest to you first
+    const apply=()=>{ cv.hidden=!mode||!started||full; cv.classList.toggle('big',mode===2); size=0; fv.hidden=!full; $('fullUi').hidden=!full; if(full) $('paused').hidden=true; else if(started) $('paused').hidden=locked||reading; };
+    const save=()=>localStorage.setItem('gwanpyeong-minimap',mode);
+    const setFull=on=>{ if(on===full || (on && (reading||searchOpen))) return; full=on; if(on) fReset(); apply(); };
+    hooks.map=()=>{ if(full) return setFull(false); mode=(mode+1)%3; save(); apply(); if(!mode) toast('미니맵을 껐어요 · T 키로 다시 켜기 · Tab 전체 지도'); };
+    hooks.fullmap=()=>setFull(!full);
+    hooks.mapTouch=()=>{ if(full){ setFull(false); mode=0; } else if(mode===0) mode=1; else if(mode===1) mode=2; else { setFull(true); return; } save(); apply(); };   // touch: small → large → full → off
+    cv.addEventListener('click',e=>{ e.stopPropagation(); setFull(true); });
+    $('fmClose').addEventListener('click',()=>setFull(false));
+    const zoom=k=>{ fRange=Math.min(320,Math.max(30,fRange*k)); };
+    $('fmIn').addEventListener('click',()=>zoom(1/1.4)); $('fmOut').addEventListener('click',()=>zoom(1.4));
+    addEventListener('wheel',e=>{ if(!full) return; e.preventDefault(); zoom(e.deltaY>0?1.15:1/1.15); },{passive:false});   // on the window: with the pointer locked the wheel goes to the 3D canvas
+    const arrow=(g,x,y,a,k)=>{ g.save(); g.translate(x,y); g.rotate(a); g.beginPath(); g.moveTo(0,-8*k); g.lineTo(5.5*k,6*k); g.lineTo(0,3*k); g.lineTo(-5.5*k,6*k); g.closePath();
+      g.fillStyle='#2f6fd6'; g.fill(); g.lineWidth=1.5*k; g.strokeStyle='#fff'; g.stroke(); g.restore(); };
+    function drawFull(){
+      const t0=performance.now();
+      while(fScan<fOrder.length && performance.now()-t0<(LOW?5:9)){ for(let n=0;n<200 && fScan<fOrder.length;n++,fScan++){ const k=fOrder[fScan];
+        fpx[k]=blocked(k%FN-FH+.5,(k/FN|0)-FH+.5,feet)?0xff3a332f:0xffd6e4eb; } fDirty=true; }
+      if(fDirty){ fDirty=false; fox.putImageData(fimg,0,0); }
+      const dpr=Math.min(2,devicePixelRatio||1), W=Math.round(innerWidth*dpr), Hh=Math.round(innerHeight*dpr);
+      if(W!==fW || Hh!==fH){ fW=fv.width=W; fH=fv.height=Hh; }
+      const sc=Math.min(W,Hh)/2/fRange, c=Math.cos(NA), s=Math.sin(NA), X0=W/2, Y0=Hh/2;
+      const at=(wx,wz)=>{ const dx=(wx-player.x)*sc, dz=(wz-player.z)*sc; return [X0+dx*c-dz*s, Y0+dx*s+dz*c]; };
+      fx.setTransform(1,0,0,1,0,0); fx.fillStyle='#14171c'; fx.fillRect(0,0,W,Hh);
+      fx.save(); fx.translate(X0,Y0); fx.rotate(NA); fx.imageSmoothingEnabled=sc<6; fx.drawImage(fo,(-FH-player.x)*sc,(-FH-player.z)*sc,FN*sc,FN*sc); fx.restore();
+      // names of the places on the ground
+      fx.textAlign='center'; fx.textBaseline='middle'; fx.lineJoin='round';
+      if(feet<1.5){ fx.font=`700 ${12*dpr}px "Noto Sans KR",sans-serif`; fx.lineWidth=3*dpr;
+        const names=[[0,0,'관평도서관'],[(SCH.X0+SCH.X1)/2,(SCH.Z0+SCH.Z1)/2,'대전관평초등학교']];
+        { const g=new Map(); for(const p of town.places) if(p.label && !/상가$/.test(p.label)){ const e=g.get(p.label)||[0,0,0]; e[0]+=(p.x0+p.x1)/2; e[1]+=(p.z0+p.z1)/2; e[2]++; g.set(p.label,e); }
+          for(const [t,e] of g) names.push([e[0]/e[2],e[1]/e[2],t]); }   // one name for a cluster of houses
+        for(const [wx,wz,t] of names){ const [x,y]=at(wx,wz); if(x<-80*dpr||x>W+80*dpr||y<0||y>Hh) continue; fx.strokeStyle='rgba(20,23,28,.9)'; fx.strokeText(t,x,y); fx.fillStyle='#fff'; fx.fillText(t,x,y); } }
+      fx.font=`600 ${11*dpr}px "Noto Sans KR",sans-serif`; fx.lineWidth=3*dpr;
+      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z), same=Math.abs(r.y-player.y)<1.6; fx.beginPath(); fx.arc(x,y,(same?5:4)*dpr,0,7);
+        if(same){ fx.fillStyle=r.color||'#ffd24a'; fx.fill(); fx.lineWidth=1.5*dpr; fx.strokeStyle='#fff'; fx.stroke(); } else { fx.lineWidth=2*dpr; fx.strokeStyle=r.color||'#ffd24a'; fx.stroke(); }
+        fx.lineWidth=3*dpr; fx.strokeStyle='rgba(20,23,28,.9)'; fx.strokeText(r.name||'',x,y-13*dpr); fx.fillStyle='#fff'; fx.fillText(r.name||'',x,y-13*dpr); }
+      arrow(fx,X0,Y0,NA-player.yaw,1.5*dpr);
+      // compass and scale
+      { const k=dpr, x=48*k, y=140*k; fx.fillStyle='rgba(13,15,18,.7)'; fx.beginPath(); fx.arc(x,y,26*k,0,7); fx.fill();
+        fx.beginPath(); fx.moveTo(x,y-18*k); fx.lineTo(x+6*k,y); fx.lineTo(x-6*k,y); fx.closePath(); fx.fillStyle='#ff6b5a'; fx.fill();
+        fx.beginPath(); fx.moveTo(x,y+18*k); fx.lineTo(x+6*k,y); fx.lineTo(x-6*k,y); fx.closePath(); fx.fillStyle='#e8e2d8'; fx.fill();
+        fx.font=`800 ${11*k}px sans-serif`; fx.fillStyle='#fff'; fx.fillText('N',x,y-34*k);
+        const m=[10,20,50,100].find(v=>v*sc>70*k)||100, bx=24*k, by=192*k; fx.fillStyle='#fff'; fx.fillRect(bx,by,m*sc,3*k); fx.fillRect(bx,by-5*k,2*k,8*k); fx.fillRect(bx+m*sc-2*k,by-5*k,2*k,8*k);
+        fx.font=`600 ${11*k}px sans-serif`; fx.textAlign='left'; fx.fillText(m+' m',bx+m*sc+8*k,by+1*k); }
+    }
     function update(){
-      if(cv.hidden){ if(mode && started) apply(); if(cv.hidden) return; }
+      if(!started) return;
+      if(full && (reading||searchOpen)) setFull(false);
+      if(cv.hidden && fv.hidden){ if(mode||full) apply(); if(cv.hidden && fv.hidden) return; }
       // which level: follow the feet once they are on the ground, so a jump does not wipe the map
-      if((player.ground || player.seat || town.driving()) && Math.abs(player.y-feet)>.7){ feet=player.y; cache.clear(); scan=0; dirty=true; }
+      if((player.ground || player.seat || town.driving()) && Math.abs(player.y-feet)>.7){ feet=player.y; cache.clear(); scan=0; dirty=true; if(full) fReset(); }
+      if(full) return drawFull();
       const i0=Math.floor(player.x/CELL), j0=Math.floor(player.z/CELL);
       if(i0!==ci || j0!==cj){ ci=i0; cj=j0; scan=0; dirty=true; if(cache.size>90000) cache.clear(); }
       for(let n=0; scan<order.length && n<BUDGET; scan++){ const o=order[scan], k=(ci+o[0]+32768)*65536+(cj+o[1]+32768);
@@ -5680,13 +5742,12 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
         const same=Math.abs(r.y-player.y)<1.6; cx.beginPath(); cx.arc(x,y,(same?3.6:3)*dpr,0,7);
         if(same){ cx.fillStyle=r.color||'#ffd24a'; cx.fill(); cx.lineWidth=1.2*dpr; cx.strokeStyle='#fff'; cx.stroke(); }
         else { cx.lineWidth=1.6*dpr; cx.strokeStyle=r.color||'#ffd24a'; cx.stroke(); } }
-      // north on the rim, you in the middle
-      { const nx=R-(R-9*dpr)*s, ny=R-(R-9*dpr)*c; cx.font=`700 ${10*dpr}px sans-serif`; cx.textAlign='center'; cx.textBaseline='middle';
+      // true north on the rim, you in the middle
+      { const k=R-9*dpr, nx=R+(NX*c-NZ*s)*k, ny=R+(NX*s+NZ*c)*k; cx.font=`700 ${10*dpr}px sans-serif`; cx.textAlign='center'; cx.textBaseline='middle';
         cx.fillStyle='rgba(13,15,18,.75)'; cx.beginPath(); cx.arc(nx,ny,7*dpr,0,7); cx.fill(); cx.fillStyle='#ff6b5a'; cx.fillText('N',nx,ny+.5*dpr); }
-      cx.beginPath(); cx.moveTo(R,R-8*dpr); cx.lineTo(R+5.5*dpr,R+6*dpr); cx.lineTo(R,R+3*dpr); cx.lineTo(R-5.5*dpr,R+6*dpr); cx.closePath();
-      cx.fillStyle='#2f6fd6'; cx.fill(); cx.lineWidth=1.5*dpr; cx.strokeStyle='#fff'; cx.stroke();
+      arrow(cx,R,R,0,dpr);
     }
-    return {update, apply};
+    return {update, apply, full:()=>full, close:()=>setFull(false)};
   })();
   function frame(){
     const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
@@ -5781,7 +5842,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       ccTimeT+=dt; if(ccTimeT>.5){ ccTimeT=0; $('ccTime').textContent=new Date().toLocaleString('ko-KR',{hour12:false}); }
       const cc=cctvCams[ccView].cam; cc.aspect=innerWidth/innerHeight; cc.updateProjectionMatrix(); renderer.render(scene,cc);
     } else if(school.cc.on) renderer.render(scene,school.cc.cam);
-    else renderer.render(scene,camera);
+    else if(!mini.full()) renderer.render(scene,camera);   // the full map covers the 3D view
     mini.update();
     requestAnimationFrame(frame);
   }
