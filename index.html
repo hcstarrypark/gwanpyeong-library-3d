@@ -5660,24 +5660,26 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const cv=$('mini'), cx=cv.getContext('2d'), CELL=.5, N=128, H=N/2, BUDGET=LOW?160:500;
     const NB=52*Math.PI/180, NX=-Math.sin(NB), NZ=Math.cos(NB), NA=Math.atan2(-NX,-NZ);   // north in the world; the turn that puts it up
     const abgr=(h,a=255)=>((a<<24)|((h&255)<<16)|(h&0xff00)|(h>>16))>>>0;
-    const C={ road:0xfbfbf8, pave:0xe9e6dc, grass:0xc5e0b0, sand:0xeedfb6, red:0xeda48f, floor:0xfff8ea, wall:0x6f7888, bld:0xd8d1c5, edge:0xa69c8d, bg:'#dfe6ea' };
-    const K_FLOOR=abgr(C.floor), K_WALL=abgr(C.wall), K_BLD=abgr(C.bld), K_EDGE=abgr(C.edge), K_VOID=abgr(0x1b2430,120), K_OUT=1;   // K_OUT: open ground, left clear (alpha 0)
+    const C={ road:0xfbfbf8, pave:0xe9e6dc, grass:0xc5e0b0, sand:0xeedfb6, red:0xeda48f, floor:0xfff8ea, shelf:0xe6d8bc, wall:0x6f7888, bld:0xd8d1c5, edge:0xa69c8d, bg:'#dfe6ea' };
+    const K_FLOOR=abgr(C.floor), K_SHELF=abgr(C.shelf), K_WALL=abgr(C.wall), K_BLD=abgr(C.bld), K_EDGE=abgr(C.edge), K_VOID=abgr(0x1b2430,120), K_OUT=1;   // K_OUT: open ground, left clear (alpha 0)
     // is this spot inside a building on the storey the feet are on?
     const inside=(x,z,f)=> (Math.abs(x)<RW+.2 && Math.abs(z)<RL+.2) || (f>F2-1.2 && x>ANX_X0-.4 && x<=-RW && z>ANX_Z0-.4 && z<ANX_Z1+.4) || school.floorAt(x,f,z)>=0 || school.hallAt(x,f,z)>=0;
     // out of doors only something solid is a building; ground you simply may not walk on (the school yard) stays ground
     const solidAt=(x,z,f)=>{ for(const c of colliders) if(inXZ(c,x,z,.25) && c.y1>f+STEP && c.y0<f+HEAD) return true; return false; };
     // indoors only the structure is drawn: whatever stands from the floor to the ceiling (walls, glass, stairs), and
-    // the shell where the storey ends. Shelves stop at 2.9 m and furniture is lower, so they are left out; so are doors.
+    // the shell where the storey ends. Shelves stop at 2.9 m and furniture is lower, so they are not walls; nor are doors.
     const wallAt=(x,z,f,p)=>{ for(const c of colliders) if(!c.door && c.y0<=f+.4 && c.y1>=f+3.05 && inXZ(c,x,z,p)) return true; return false; };
     const stuffAt=(x,z,f)=>{ for(const c of colliders) if(inXZ(c,x,z,RAD) && c.y1>f+STEP && c.y0<f+HEAD) return true; return false; };
     // the library's own outer wall is a limit, not a collider: one cell along the edge, open at the front door and the footbridge
     const shell=(x,z,f,p)=>{ const m=p>.4?.6:.3; if(Math.abs(x)>=RW+.2 || Math.abs(z)>=RL+.2 || (Math.abs(x)<=RW-m && Math.abs(z)<=RL-m)) return false;
       if(z>RL-m && Math.abs(x)<LEAF_W && f<1.5) return false; if(f>F2-1.2 && x<0 && Math.abs(x)>RW-m && z>BR_Z0 && z<BR_Z1) return false; return true; };
-    const cell=(x,z,f,p)=> inside(x,z,f) ? (shell(x,z,f,p) || wallAt(x,z,f,p) || blocked(x,z,f) && !stuffAt(x,z,f) ? K_WALL : K_FLOOR)
+    // bookshelves (taller than a person, short of the ceiling) go in faintly so the rooms keep their shape
+    const shelfAt=(x,z,f,p)=>{ for(const c of colliders) if(!c.door && c.y0<=f+.4 && c.y1>=f+1.9 && c.y1<f+3.05 && inXZ(c,x,z,p-.12)) return true; return false; };
+    const cell=(x,z,f,p)=> inside(x,z,f) ? (shell(x,z,f,p) || wallAt(x,z,f,p) || blocked(x,z,f) && !stuffAt(x,z,f) ? K_WALL : shelfAt(x,z,f,p) ? K_SHELF : K_FLOOR)
       : blocked(x,z,f) ? (f>1.5 ? K_VOID : solidAt(x,z,f) ? K_BLD : K_OUT) : K_OUT;
     // darken the rim of every building block
     const outline=(px,n)=>{ for(let j=1;j<n-1;j++) for(let i=1,k=j*n+1;i<n-1;i++,k++){ const v=px[k]; if(v!==K_BLD && v!==K_EDGE) continue;
-      const o=w=>w===K_OUT||w===K_FLOOR||w===K_WALL; px[k]= o(px[k-1])||o(px[k+1])||o(px[k-n])||o(px[k+n]) ? K_EDGE : K_BLD; } };
+      const o=w=>w===K_OUT||w===K_FLOOR||w===K_WALL||w===K_SHELF; px[k]= o(px[k-1])||o(px[k+1])||o(px[k-n])||o(px[k+n]) ? K_EDGE : K_BLD; } };
     // the ground, once: an orthographic shot of the town from above, posterised
     const GN=848, GM=212, ground=document.createElement('canvas'); ground.width=ground.height=GN; let gotGround=false;
     function shootGround(){
