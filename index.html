@@ -38,6 +38,14 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #mp kbd{font:inherit;font-size:11px;border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:0 4px;margin-left:2px}
 #zone{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(14px + env(safe-area-inset-top,0px));font-size:12.5px;color:var(--chalk);background:rgba(13,15,18,.6);padding:6px 12px;border-radius:999px;pointer-events:none;backdrop-filter:blur(6px);transition:opacity .3s}
 #zone:empty{opacity:0}
+#mini{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(86px + env(safe-area-inset-top,0px));width:156px;height:156px;border-radius:50%;background:#dfe6ea;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:3;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#mini.big{width:300px;height:300px}
+#mini[hidden]{display:none}
+#fullmap{position:fixed;inset:0;width:100%;height:100%;background:#dfe6ea;touch-action:none}
+#fullmap[hidden],#fullUi[hidden]{display:none}
+#fullUi{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;z-index:5}
+#fullUi button{font:700 14px var(--ui);color:#fff;background:rgba(13,15,18,.72);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px);touch-action:manipulation}
+@media (max-width:720px),(max-height:520px){#mini{width:112px;height:112px}#mini.big{width:min(240px,60vw,60vh);height:min(240px,60vw,60vh)}}
 #legend{background:rgba(40,36,32,.5);padding:8px 12px;border-radius:12px;backdrop-filter:blur(6px);color:#e8e2d8!important;position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font-size:12px;color:var(--mist);line-height:1.9;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 #legend #lgBody{margin-top:6px;display:grid;gap:3px}
 #legend #lgBody[hidden]{display:none}
@@ -313,9 +321,12 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 </style>
 
 <canvas id="c" aria-label="3D 도서관 내부"></canvas>
+<canvas id="fullmap" hidden aria-label="전체 지도"></canvas>
 <div id="brand"><b>관평도서관</b><small>GWANPYEONG LIBRARY</small></div>
 <div id="zone"></div>
 <div id="mp"></div>
+<canvas id="mini" hidden aria-label="미니맵"></canvas>
+<div id="fullUi" hidden><button id="fmIn" aria-label="확대">＋</button><button id="fmOut" aria-label="축소">－</button><button id="fmClose" aria-label="전체 지도 닫기">✕ 닫기</button></div>
 <div id="cross" style="display:none"></div>
 <div id="tip"><b id="tipTitle"></b><span id="tipSub"></span></div>
 <div id="legend"><div id="lgHead"><kbd>H</kbd> 조작법 <span id="lgState">보기</span></div><div id="lgBody" hidden>
@@ -325,13 +336,14 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
   <div><kbd>우클릭</kbd> 책 들기 · <kbd>R</kbd> 읽기 · <kbd>Q</kbd> 제자리에</div>
   <div>의자·벤치 클릭 앉기 · 사다리 마주 보고 <kbd>W</kbd> · <kbd>E</kbd> 문</div>
   <div><kbd>N</kbd> 내 이름 바꾸기 · <kbd>M</kbd> 내 모습(아바타) 바꾸기 · <kbd>V</kbd> 1인칭/3인칭 시점</div>
+  <div><kbd>T</kbd> 미니맵 작게 / 크게 / 끄기 · <kbd>Tab</kbd> 전체 지도 (미니맵을 눌러도 돼요)</div>
   <div>🚗 4층 관리실 차 키를 가지면 <kbd>C</kbd> 차 만들기·부르기 · 차 옆 <kbd>E</kbd> 타기/내리기 · <kbd>B</kbd> 경적</div>
   <div style="opacity:.7">동네 지도 © OpenStreetMap contributors</div>
 </div></div>
 <div id="paused" hidden>화면을 클릭하면 시점이 고정돼요 · 드래그로도 둘러볼 수 있어요</div>
 <div id="stick"><div id="knob"></div></div>
 <div id="touch">
-  <div class="row"><button id="tName" aria-label="이름 바꾸기"><b>N</b>이름</button><button id="tLook" aria-label="아바타 바꾸기"><b>M</b>모습</button><button id="tView" aria-label="시점 바꾸기"><b>V</b>시점</button></div>
+  <div class="row"><button id="tName" aria-label="이름 바꾸기"><b>N</b>이름</button><button id="tLook" aria-label="아바타 바꾸기"><b>M</b>모습</button><button id="tView" aria-label="시점 바꾸기"><b>V</b>시점</button><button id="tMap" aria-label="미니맵"><b>T</b>지도</button></div>
   <div class="row"><button id="tRead" aria-label="읽기"><b>R</b>읽기</button><button id="tDrop" aria-label="제자리에"><b>Q</b>제자리</button><button id="tJump" aria-label="점프"><b>⤒</b>점프</button></div>
   <div class="row"><button id="tUse" class="big" aria-label="문 열기 / 사용"><b>E</b>문·사용</button></div>
 </div>
@@ -533,6 +545,8 @@ addEventListener('keydown', e=>{
   if(e.code==='KeyN' && hooks.rename && !e.repeat && started) hooks.rename();
   if(e.code==='KeyM' && hooks.relook && !e.repeat && started) hooks.relook();
   if(e.code==='KeyV' && hooks.view && !e.repeat && started) hooks.view();
+  if(e.code==='KeyT' && hooks.map && !e.repeat && started) hooks.map();
+  if(e.code==='Tab' && hooks.fullmap && started && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'')){ e.preventDefault(); if(!e.repeat) hooks.fullmap(); }
   if(/^Digit[1-4]$/.test(e.code) && hooks.elevPick && !e.repeat && started) hooks.elevPick(+e.code.slice(5)-1);
   if(e.code==='KeyC' && !e.repeat && hooks.car && started) hooks.car();
   if(e.code==='KeyB' && !e.repeat && hooks.horn) hooks.horn();
@@ -837,7 +851,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     for(const x of [-9.6,-5.2,7.4,15.6]) addTree(x,RL+14.2,rr(1,1.15));     // street trees just beyond the fence (none on the crossing)
     for(const c of crowns) if(Math.abs(c[1]-49.5)<1.5){ if(c[0]>2 && c[0]<6.5) c[0]=8.3; }   // the far-side trees that hid the school's name move left, clear of the sign and the crossing
     for(let x=-34;x<=34;x+=6) if(x<-15||x>20) addTree(x,RL+10+rr(-1,1),rr(.9,1.2));
-    const filtered=crowns.map((c,i)=>i).filter(i=>{ const [x,z]=crowns[i]; return !(x>-15 && x<19 && z>-RL-2 && z<RL+13.6) && !(x>-35 && x<-18 && z>4 && z<28) && !(x>HALL.x0-2.5 && x<HALL.x1+2.5 && z>HALL.z0-2.5 && z<HALL.z1+2.5) && !(x>SCH.X0-2.5 && x<SCH.X1+2.5 && z>SCH.Z0-2.5 && z<SCH.Z1+2.5) && !(x>HALL.x1 && x<SCH.X0 && z>HALL.bz0-3 && z<HALL.bz1+3); });   // none inside or poking into the school buildings
+    const filtered=crowns.map((c,i)=>i).filter(i=>{ const [x,z]=crowns[i]; return !(x>-15 && x<19 && z>-RL-2 && z<RL+13.6) && !(x>-35 && x<-18 && z>4 && z<28) && !(x>HALL.x0-2.5 && x<HALL.x1+2.5 && z>HALL.z0-2.5 && z<HALL.z1+2.5) && !(x>SCH.X0-2.5 && x<SCH.X1+2.5 && z>SCH.Z0-2.5 && z<SCH.Z1+2.5) && !(x>HALL.x1 && x<SCH.X0 && z>HALL.bz0-3 && z<HALL.bz1+3) && !(x>-61 && x<-40 && z>88 && z<110); });   // none inside or poking into the school buildings
     const trunkGeo=new THREE.CylinderGeometry(.12,.18,3,6); trunkGeo.translate(0,1.5,0);
     const crownGeos=[[0,4.6,0,1.7],[.9,4.0,.4,1.25],[-.8,4.1,-.5,1.3],[.1,5.3,-.3,1.1]].map(([x,y,z,r])=>{ const g=new THREE.SphereGeometry(r,14,10); const pa=g.attributes.position; for(let i=0;i<pa.count;i++){ const px=pa.getX(i),py=pa.getY(i),pz=pa.getZ(i), k=1+.08*Math.sin(px*3.1+pz*2.3)+.06*Math.sin(py*4.7); pa.setXYZ(i,px*k,py*k,pz*k); } g.computeVertexNormals(); g.translate(x,y,z); return g; });
     const tIm=new THREE.InstancedMesh(trunkGeo,new THREE.MeshStandardMaterial({color:0x5a4636,roughness:.9}),filtered.length);
@@ -957,9 +971,9 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       for(const [x,y] of [[500,70],[1500,70],[500,210],[1500,210]]){ g.save(); g.translate(x,y); g.rotate(y<h/2?Math.PI:0); g.fillText('어린이보호구역',0,16); g.restore(); }
       for(const [x,y] of [[300,70],[1700,210]]){ g.strokeStyle='#fff'; g.lineWidth=5; g.beginPath(); g.arc(x,y,30,0,7); g.stroke(); g.font='900 34px "Noto Sans KR", sans-serif'; g.fillText('30',x,y+12); } });
     roadTex.wrapS=roadTex.wrapT=THREE.ClampToEdgeWrapping;
-    const road=new THREE.Mesh(new THREE.PlaneGeometry(80,ROAD1-ROAD0),new THREE.MeshStandardMaterial({map:roadTex,roughness:.95})); road.rotation.x=-Math.PI/2; road.position.set(0,.004,(ROAD0+ROAD1)/2); scene.add(road);
-    // the same children's-zone fence on the far sidewalk, open only at the crossing
-    for(const [x0,x1] of [[-36,9.1],[13.9,36]]){ const len=x1-x0, t=fTex.clone(); t.needsUpdate=true; t.repeat.set(len/4,1);
+    const road=new THREE.Mesh(new THREE.PlaneGeometry(66,ROAD1-ROAD0),new THREE.MeshStandardMaterial({map:roadTex,roughness:.95})); road.rotation.x=-Math.PI/2; road.position.set(0,.004,(ROAD0+ROAD1)/2); scene.add(road);
+    // the same children's-zone fence on the far sidewalk, open only at the crossing; it ends before the cross streets (kerbs at x=±33)
+    for(const [x0,x1] of [[-32.6,9.1],[13.9,32.6]]){ const len=x1-x0, t=fTex.clone(); t.needsUpdate=true; t.repeat.set(len/4,1);
       const f=new THREE.Mesh(new THREE.PlaneGeometry(len,1.0),new THREE.MeshStandardMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,roughness:.5,metalness:.3})); f.position.set((x0+x1)/2,.55,ROAD1+.3); f.userData.noShadow=true; scene.add(f);
       for(let x=x0;x<=x1+.01;x+=len/Math.round(len/2.2)) slab(x-.04,x+.04,0,1.12,ROAD1+.26,ROAD1+.34,X.steel); }
     // the crossing, to the viewer's left of the gate
@@ -970,11 +984,11 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       g.strokeStyle='rgba(245,245,240,.85)'; g.lineWidth=5; for(let x=0;x<=w;x+=85){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,180); g.stroke(); g.beginPath(); g.moveTo(x,h-180); g.lineTo(x,h); g.stroke(); } },{repeat:[2,1]});
     const lot=new THREE.Mesh(new THREE.PlaneGeometry(66,14),new THREE.MeshStandardMaterial({map:lotTex,roughness:.95})); lot.rotation.x=-Math.PI/2; lot.position.set(0,.003,WALL+7); scene.add(lot);
     const drive=new THREE.Mesh(new THREE.PlaneGeometry(12,50),new THREE.MeshStandardMaterial({color:lin(0x66686b),roughness:.95})); drive.rotation.x=-Math.PI/2; drive.position.set(-9,.002,WALL+14+25); scene.add(drive);
-    const lawn=new THREE.Mesh(new THREE.PlaneGeometry(66,52),new THREE.MeshStandardMaterial({color:lin(0x7d9158),roughness:1})); lawn.rotation.x=-Math.PI/2; lawn.position.set(0,.001,WALL+14+26); scene.add(lawn);
+    const lawn=new THREE.Mesh(new THREE.PlaneGeometry(66,47),new THREE.MeshStandardMaterial({color:lin(0x7d9158),roughness:1})); lawn.rotation.x=-Math.PI/2; lawn.position.set(0,.001,WALL+14+23.5); scene.add(lawn);   // up to the street behind, which starts at z=113
     // the yard, tucked behind both buildings
     const yardTex=ctex(1024,512,(g,w,h)=>{ g.fillStyle='#cdb892'; g.fillRect(0,0,w,h); for(let i=0;i<3000;i++){ g.fillStyle=`rgba(${srr(90,140)|0},${srr(70,110)|0},${srr(40,70)|0},${srr(.05,.2)})`; g.fillRect(srr(0,w),srr(0,h),srr(1,4),srr(1,4)); }
       g.strokeStyle='rgba(255,255,255,.55)'; g.lineWidth=5; g.strokeRect(120,70,780,370); g.beginPath(); g.moveTo(512,70); g.lineTo(512,440); g.stroke(); g.beginPath(); g.arc(512,255,70,0,7); g.stroke(); });
-    const yard=new THREE.Mesh(new THREE.PlaneGeometry(40,24),new THREE.MeshStandardMaterial({map:yardTex,roughness:1})); yard.rotation.x=-Math.PI/2; yard.position.set(-22,.004,96); scene.add(yard);
+    const yard=new THREE.Mesh(new THREE.PlaneGeometry(30,24),new THREE.MeshStandardMaterial({map:yardTex,roughness:1})); yard.rotation.x=-Math.PI/2; yard.position.set(-18,.004,96); scene.add(yard);   // from the west kerb (x=-33) to the main building
     // facades: beige render with white-framed windows for the main building; red brick for the other
     const beigeTex=ctex(512,512,(g,w,h)=>{ g.fillStyle='#d9c9a6'; g.fillRect(0,0,w,h); for(let i=0;i<1200;i++){ g.fillStyle=`rgba(${srr(150,200)|0},${srr(130,170)|0},${srr(90,130)|0},${srr(.05,.15)})`; g.fillRect(srr(0,w),srr(0,h),srr(2,6),srr(2,6)); }
       for(let x=40;x<w-40;x+=160){ g.fillStyle='#f1f1ec'; g.fillRect(x-6,150,132,160); g.fillStyle='#6f8aa0'; g.fillRect(x,156,120,148); g.fillStyle='rgba(255,255,255,.28)'; g.fillRect(x,156,120,26); g.fillStyle='#f1f1ec'; g.fillRect(x+58,156,5,148); g.fillRect(x,228,120,5); }
@@ -4790,7 +4804,39 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       for(const sx of [-1,1]){ const x=sx<0?yx0+1.2:yx1-1.2; for(const z of [zc-1.8,zc+1.8]) slab(x-.05,x+.05,0,2,z-.05,z+.05,white); slab(x-.05,x+.05,1.95,2.05,zc-1.85,zc+1.85,white); } };
     school2('대전동화중학교',-27,27,-106,-94,1,-24,24,-90,-73);
     school2('대전동화초등학교',54,106,-106,-92,1,58,102,-88,-56);
-    school2('대전관평중학교',-106,-54,92,106,-1,-102,-58,54,88);
+    /* 대전관평중학교, outside only. On the map it stands on the same lot as 관평초, north-east of it (-x here), so the
+       street that the grid puts between the two blocks is school ground and nothing fences the schools apart. */
+    { const x0=-106, x1=-62, z0=92, z1=106, xc=(x0+x1)/2, h=4*ST, cream=solid('#e8e0cc'), brick=solid('#9a5540'), court=solid('#b7b1a3'), pave=solid('#b8b2a5'), granite=solid('#a9a59c'), hedge=solid('#4d7a3c'), gymW=solid('#dfe3e6'), gymR=solid('#6f8aa3');
+      const flat=(a,b,c,d,m,y)=>{ const q=new THREE.Mesh(new THREE.PlaneGeometry(b-a,d-c),m); q.rotation.x=-Math.PI/2; q.position.set((a+b)/2,y,(c+d)/2); scene.add(q); };
+      flat(-113,-33,52,113,court,.002);          // the campus ground, over the street between the blocks
+      flat(-47,-33,47,52,pave,.002);             // the pavement carries on across the old street mouth
+      const yardT=ctex(1024,768,(g,w,hh)=>{ g.fillStyle='#cdb892'; g.fillRect(0,0,w,hh); for(let i=0;i<3500;i++){ g.fillStyle=`rgba(${90+Math.random()*50|0},${70+Math.random()*40|0},${40+Math.random()*30|0},${.05+Math.random()*.15})`; g.fillRect(Math.random()*w,Math.random()*hh,1+Math.random()*3,1+Math.random()*3); }
+        g.strokeStyle='rgba(255,255,255,.6)'; g.lineWidth=5; for(const k of [0,26]){ g.beginPath(); const r=hh/2-60-k; g.moveTo(60+k+r,60+k); g.lineTo(w-60-k-r,60+k); g.arc(w-60-k-r,hh/2,r,-Math.PI/2,Math.PI/2); g.lineTo(60+k+r,hh-60-k); g.arc(60+k+r,hh/2,r,Math.PI/2,Math.PI*1.5); g.stroke(); }
+        g.strokeRect(300,230,424,308); g.beginPath(); g.moveTo(512,230); g.lineTo(512,538); g.stroke(); g.beginPath(); g.arc(512,384,56,0,7); g.stroke(); });
+      flat(-102,-60,56,88,new THREE.MeshStandardMaterial({map:yardT,roughness:1}),.005);   // the yard with a track, in front of the building
+      // main building: four storeys of classrooms, a brick stair tower at each end, the entrance in the middle
+      const winT=ctex(256,256,(g,w,hh)=>{ g.fillStyle='#e8e0cc'; g.fillRect(0,0,w,hh); g.fillStyle='#d9d0ba'; g.fillRect(0,hh-24,w,24); g.fillStyle='#fff'; g.fillRect(26,50,204,134); g.fillStyle='#8fb3c9'; g.fillRect(34,58,92,118); g.fillRect(130,58,92,118); g.fillStyle='rgba(255,255,255,.35)'; g.fillRect(34,58,92,38); g.fillRect(130,58,92,38); });
+      const face=(len,hgt,x,z,ry,rows)=>{ const t=winT.clone(); t.needsUpdate=true; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(Math.round(len/3.7),rows);
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(len,hgt),new THREE.MeshStandardMaterial({map:t,roughness:.85})); m.position.set(x,hgt/2,z); m.rotation.y=ry; scene.add(m); };
+      slab(x0,x1,0,h,z0,z1,[cream,cream,cityM.roof,cityM.roof,cream,cream],12); slab(x0-.1,x1+.1,h,h+.7,z0-.1,z1+.1,white); solidBox(x0,x1,z0,z1,h);
+      face(x1-x0,h,xc,z0-.02,Math.PI,4); face(x1-x0,h,xc,z1+.02,0,4);
+      for(const [a,b] of [[x0-3.2,x0],[x1,x1+3.2]]){ slab(a,b,0,h+1.6,z0+1.5,z1-1.5,brick); slab(a-.1,b+.1,h+1.6,h+2,z0+1.4,z1-1.4,white); solidBox(a,b,z0+1.5,z1-1.5,h+1.6); }
+      slab(xc-4.5,xc+4.5,3.1,3.45,z0-3.2,z0,white); for(const x of [xc-4.1,xc+3.8]) slab(x,x+.3,0,3.1,z0-3.1,z0-2.8,white);
+      slab(xc-2.4,xc+2.4,0,2.7,z0-.08,z0,glassF); slab(xc-.04,xc+.04,0,2.7,z0-.1,z0,dark);
+      label(15,1.7,'대전관평중학교','#2b6cb0','#fff',xc,h-1.4,z0-.09,Math.PI,.12);
+      // 체육관, joined to the east end
+      { const a=-58.8, b=-42, c=90, d=108, gh=10.5; slab(a,b,0,gh,c,d,[gymW,gymW,gymR,gymR,gymW,gymW],12); slab(a-.3,b+.3,gh,gh+.8,c-.3,d+.3,gymR); solidBox(a,b,c,d,gh);
+        for(let x=a+2;x<b-2;x+=3.4) slab(x,x+2.2,6.2,8.4,c-.05,c,glassF); for(let z=c+2;z<d-2;z+=3.4) slab(b,b+.05,6.2,8.4,z,z+2.2,glassF);   // high windows to the yard and towards 관평초 slab((a+b)/2-1.6,(a+b)/2+1.6,0,2.6,c-.08,c,dark);
+        label(5.2,1.2,'체육관','#6f8aa3','#fff',(a+b)/2,4.3,c-.09,Math.PI,.12); }
+      // the wall on the road carries on from 관평초's, with this school's gate; hedges along the west side and the back
+      const wallX=(a,b,z)=>{ slab(a,b,0,.6,z-.15,z+.15,granite); slab(a,b,.6,1.5,z+.2,z+.9,hedge); collideBox(a,b,0,1.5,z-.15,z+.9); };
+      wallX(-113,-84,52); wallX(-76,-33,52);
+      for(const x of [-84.5,-76]){ slab(x,x+.5,0,2.3,51.75,52.25,granite); slab(x-.08,x+.58,2.3,2.45,51.67,52.33,white); collideBox(x,x+.5,0,2.3,51.75,52.25); }
+      label(3.0,.55,'대전관평중학교','#3a3f45','#f3ead2',-87.4,1.05,51.83,Math.PI,.05);
+      slab(-113.15,-112.85,0,.6,52,113,granite); slab(-112.8,-112.1,.6,1.5,52.9,113,hedge); collideBox(-113.15,-112.1,0,1.5,52,113);
+      slab(-113,-33,0,.6,112.85,113.15,granite); slab(-113,-33,.6,1.5,112.1,112.8,hedge); collideBox(-113,-33,0,1.5,112.1,113.15);
+      S.places.push({x0:-113,x1:-40,z0:52,z1:113,label:'대전관평중학교'});
+    }
     // 관들길: the low houses to the west
     for(let i=0;i<4;i++) for(let j=0;j<3;j++){ const x=-104+i*13.5, z=-104+j*18; bld('관들길 주택가',x,x+10,z,z+11,j===1?2:3,(i+j)%2?'brick':'stone',1,[],{plain:true,noName:true}); slab(x+4,x+6,0,2.2,z+11,z+11.05,dark); }
     // 9단지: four slabs of flats
@@ -5121,6 +5167,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     if(x>-4.05+r && x<1.2-r && z>S.WALL-1 && z<S.WALL+1.3) return true;   // the open half of the gate
     if((inR(-33,33,S.WALL+.9,S.Z0) || inR(S.BX1,S.X0,S.WALL+.9,S.Z1+6)) && !(x>S.BX0-r && x<S.BX1+r && z>S.BZ0-r && z<S.BZ0+26+r)) return true;   // yard and drive, not through the brick hall
     if(x>S.X0-1.2 && x<S.X0+S.T+.6 && z>S.DZ0+.1+r && z<S.DZ1-.1-r) return true;   // the front door
+    if(inR(-36.6,S.BX1+.6,H.z1+.3,112) || inR(-36.6,-32,S.WALL+.9,112)) return true;   // the yard, and across to 관평중: one campus, no fence between
     return inB;
   }
   function blocked(x,z,feet){
@@ -5557,6 +5604,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   tap('tRead',()=>hooks.read && hooks.read());
   tap('tDrop',()=>hooks.drop && hooks.drop());
   tap('tView',()=>hooks.view && hooks.view());
+  tap('tMap',()=>hooks.mapTouch && hooks.mapTouch());
   tap('tName',()=>hooks.rename && hooks.rename());
   tap('tLook',()=>hooks.relook && hooks.relook());
 
@@ -5633,6 +5681,146 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     else if(ny-gnd>.02) player.ground=false;
     player.y=ny;
   }
+  // ---- minimap and full map, drawn like a street map: flat colours, no light or shadow.
+  // Ground: the neighbourhood is photographed once from straight above and every pixel is reduced to one of five
+  // colours (road, pavement, grass and trees, sand, the red school zone). Over it go cells sampled from the same
+  // blocked() the player walks by: buildings as outlined blocks outdoors, floor and walls indoors, and a dim veil
+  // over what is not on your storey. The minimap is heading-up in half-metre cells around you; the full map (Tab)
+  // is north-up in one-metre cells over the whole town and replaces the 3D view while it is open.
+  // North: the town was turned so 테크노4로 runs along x. On the real map 관평초 lies north-west of the library, which is
+  // +z here, so true north is 52° clockwise of +z.
+  const mini=(()=>{
+    const cv=$('mini'), cx=cv.getContext('2d'), CELL=.5, N=128, H=N/2, BUDGET=LOW?160:500;
+    const NB=52*Math.PI/180, NX=-Math.sin(NB), NZ=Math.cos(NB), NA=Math.atan2(-NX,-NZ);   // north in the world; the turn that puts it up
+    const abgr=(h,a=255)=>((a<<24)|((h&255)<<16)|(h&0xff00)|(h>>16))>>>0;
+    const C={ road:0xfbfbf8, pave:0xe9e6dc, grass:0xc5e0b0, sand:0xeedfb6, red:0xeda48f, floor:0xfff8ea, shelf:0xe6d8bc, wall:0x6f7888, bld:0xd8d1c5, edge:0xa69c8d, bg:'#dfe6ea' };
+    const K_FLOOR=abgr(C.floor), K_SHELF=abgr(C.shelf), K_WALL=abgr(C.wall), K_BLD=abgr(C.bld), K_EDGE=abgr(C.edge), K_VOID=abgr(0x1b2430,120), K_OUT=1;   // K_OUT: open ground, left clear (alpha 0)
+    // is this spot inside a building on the storey the feet are on?
+    const inside=(x,z,f)=> (Math.abs(x)<RW+.2 && Math.abs(z)<RL+.2) || (f>F2-1.2 && x>ANX_X0-.4 && x<=-RW && z>ANX_Z0-.4 && z<ANX_Z1+.4) || school.floorAt(x,f,z)>=0 || school.hallAt(x,f,z)>=0;
+    // out of doors only something solid is a building; ground you simply may not walk on (the school yard) stays ground
+    const solidAt=(x,z,f)=>{ for(const c of colliders) if(inXZ(c,x,z,.25) && c.y1>f+STEP && c.y0<f+HEAD) return true; return false; };
+    // indoors only the structure is drawn: whatever stands from the floor to the ceiling (walls, glass, stairs), and
+    // the shell where the storey ends. Shelves stop at 2.9 m and furniture is lower, so they are not walls; nor are doors.
+    const wallAt=(x,z,f,p)=>{ for(const c of colliders) if(!c.door && c.y0<=f+.4 && c.y1>=f+3.05 && inXZ(c,x,z,p)) return true; return false; };
+    const stuffAt=(x,z,f)=>{ for(const c of colliders) if(inXZ(c,x,z,RAD) && c.y1>f+STEP && c.y0<f+HEAD) return true; return false; };
+    // the library's own outer wall is a limit, not a collider: one cell along the edge, open at the front door and the footbridge
+    const shell=(x,z,f,p)=>{ const m=p>.4?.6:.3; if(Math.abs(x)>=RW+.2 || Math.abs(z)>=RL+.2 || (Math.abs(x)<=RW-m && Math.abs(z)<=RL-m)) return false;
+      if(z>RL-m && Math.abs(x)<LEAF_W && f<1.5) return false; if(f>F2-1.2 && x<0 && Math.abs(x)>RW-m && z>BR_Z0 && z<BR_Z1) return false; return true; };
+    // bookshelves (taller than a person, short of the ceiling) go in faintly so the rooms keep their shape
+    const shelfAt=(x,z,f,p)=>{ for(const c of colliders) if(!c.door && c.y0<=f+.4 && c.y1>=f+1.9 && c.y1<f+3.05 && inXZ(c,x,z,p-.12)) return true; return false; };
+    const cell=(x,z,f,p)=> inside(x,z,f) ? (shell(x,z,f,p) || wallAt(x,z,f,p) || blocked(x,z,f) && !stuffAt(x,z,f) ? K_WALL : shelfAt(x,z,f,p) ? K_SHELF : K_FLOOR)
+      : blocked(x,z,f) ? (f>1.5 ? K_VOID : solidAt(x,z,f) ? K_BLD : K_OUT) : K_OUT;
+    // darken the rim of every building block
+    const outline=(px,n)=>{ for(let j=1;j<n-1;j++) for(let i=1,k=j*n+1;i<n-1;i++,k++){ const v=px[k]; if(v!==K_BLD && v!==K_EDGE) continue;
+      const o=w=>w===K_OUT||w===K_FLOOR||w===K_WALL||w===K_SHELF; px[k]= o(px[k-1])||o(px[k+1])||o(px[k-n])||o(px[k+n]) ? K_EDGE : K_BLD; } };
+    // the ground, once: an orthographic shot of the town from above, posterised
+    const GN=848, GM=212, ground=document.createElement('canvas'); ground.width=ground.height=GN; let gotGround=false;
+    function shootGround(){
+      gotGround=true;
+      const rt=new THREE.WebGLRenderTarget(GN,GN), cam=new THREE.OrthographicCamera(-GM,GM,GM,-GM,1,260), buf=new Uint8Array(GN*GN*4);
+      rt.texture.encoding=THREE.sRGBEncoding; cam.position.set(0,130,0); cam.up.set(0,0,-1); cam.lookAt(0,0,0); cam.layers.set(0);
+      const fig=myFig.g.visible, sh=sun.castShadow, fn=scene.fog.near, ff=scene.fog.far; myFig.g.visible=false; sun.castShadow=false; scene.fog.near=1e5; scene.fog.far=2e5;
+      renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.readRenderTargetPixels(rt,0,0,GN,GN,buf); renderer.setRenderTarget(null);
+      myFig.g.visible=fig; sun.castShadow=sh; scene.fog.near=fn; scene.fog.far=ff; rt.dispose();
+      const g=ground.getContext('2d'), im=g.createImageData(GN,GN), out=new Uint32Array(im.data.buffer);
+      const road=abgr(C.road), pave=abgr(C.pave), grass=abgr(C.grass), sand=abgr(C.sand), red=abgr(C.red);
+      for(let j=0;j<GN;j++) for(let i=0;i<GN;i++){ const q=((GN-1-j)*GN+i)*4, r=buf[q], gg=buf[q+1], bb=buf[q+2], l=(r+gg+bb)/3;
+        out[j*GN+i] = r>gg+34 && r>bb+34 ? red : gg>r+6 && gg>bb+14 ? grass : r>bb+26 && gg>bb+10 && l>150 ? sand : l<180 && Math.abs(r-bb)<24 ? road : pave; }
+      g.putImageData(im,0,0);
+    }
+    const drawGround=(g,sc)=>g.drawImage(ground,(-GM-player.x)*sc,(-GM-player.z)*sc,2*GM*sc,2*GM*sc);   // in a context centred on you
+    const off=document.createElement('canvas'); off.width=off.height=N;
+    const ox=off.getContext('2d'), img=ox.createImageData(N,N), px=new Uint32Array(img.data.buffer), cache=new Map();
+    const order=[]; for(let j=-H;j<H;j++) for(let i=-H;i<H;i++) if(i*i+j*j<=H*H) order.push([i,j,i*i+j*j]); order.sort((a,b)=>a[2]-b[2]);
+    let mode=+(localStorage.getItem('gwanpyeong-minimap')||1), feet=1e9, ci=1e9, cj=1e9, scan=0, dirty=true, size=0, full=false;
+    // full map: a fixed window over the town
+    const fv=$('fullmap'), fx=fv.getContext('2d'), FN=424, FH=FN/2, fo=document.createElement('canvas'); fo.width=fo.height=FN;
+    const fox=fo.getContext('2d'), fimg=fox.createImageData(FN,FN), fpx=new Uint32Array(fimg.data.buffer);
+    let fOrder=null, fScan=0, fDirty=true, fRange=110, fW=0, fH=0, fPut=0;
+    const fReset=()=>{ fpx.fill(0); fScan=0; fDirty=true; const pi=Math.floor(player.x)+FH, pj=Math.floor(player.z)+FH;
+      if(!fOrder){ fOrder=new Uint32Array(FN*FN); for(let k=0;k<FN*FN;k++) fOrder[k]=k; }
+      const d=new Float32Array(FN*FN); for(let k=0;k<FN*FN;k++){ const i=k%FN-pi, j=(k/FN|0)-pj; d[k]=i*i+j*j; }
+      fOrder.sort((a,b)=>d[a]-d[b]); };   // nearest to you first
+    const apply=()=>{ cv.hidden=!mode||!started||full; cv.classList.toggle('big',mode===2); size=0; fv.hidden=!full; $('fullUi').hidden=!full; if(full) $('paused').hidden=true; else if(started) $('paused').hidden=locked||reading; };
+    const save=()=>localStorage.setItem('gwanpyeong-minimap',mode);
+    const setFull=on=>{ if(on===full || (on && (reading||searchOpen))) return; full=on; if(on) fReset(); apply(); };
+    hooks.map=()=>{ if(full) return setFull(false); mode=(mode+1)%3; save(); apply(); if(!mode) toast('미니맵을 껐어요 · T 키로 다시 켜기 · Tab 전체 지도'); };
+    hooks.fullmap=()=>setFull(!full);
+    hooks.mapTouch=()=>{ if(full){ setFull(false); mode=0; } else if(mode===0) mode=1; else if(mode===1) mode=2; else { setFull(true); return; } save(); apply(); };   // touch: small → large → full → off
+    cv.addEventListener('click',e=>{ e.stopPropagation(); setFull(true); });
+    $('fmClose').addEventListener('click',()=>setFull(false));
+    const zoom=k=>{ fRange=Math.min(320,Math.max(30,fRange*k)); };
+    $('fmIn').addEventListener('click',()=>zoom(1/1.4)); $('fmOut').addEventListener('click',()=>zoom(1.4));
+    addEventListener('wheel',e=>{ if(!full) return; e.preventDefault(); zoom(e.deltaY>0?1.15:1/1.15); },{passive:false});   // on the window: with the pointer locked the wheel goes to the 3D canvas
+    // you: a soft view cone and an arrow
+    const me=(g,x,y,a,k)=>{ g.save(); g.translate(x,y); g.rotate(a);
+      const gr=g.createRadialGradient(0,0,0,0,0,46*k); gr.addColorStop(0,'rgba(47,111,214,.38)'); gr.addColorStop(1,'rgba(47,111,214,0)');
+      g.beginPath(); g.moveTo(0,0); g.arc(0,0,46*k,-Math.PI/2-.62,-Math.PI/2+.62); g.closePath(); g.fillStyle=gr; g.fill();
+      g.beginPath(); g.arc(0,0,8.5*k,0,7); g.fillStyle='#fff'; g.shadowColor='rgba(0,0,0,.35)'; g.shadowBlur=4*k; g.fill(); g.shadowBlur=0;
+      g.beginPath(); g.moveTo(0,-6*k); g.lineTo(4.4*k,4.4*k); g.lineTo(0,2.2*k); g.lineTo(-4.4*k,4.4*k); g.closePath(); g.fillStyle='#2f6fd6'; g.fill(); g.restore(); };
+    const dot=(g,x,y,r,col,same,k)=>{ g.beginPath(); g.arc(x,y,r,0,7); if(same){ g.fillStyle=col; g.fill(); g.lineWidth=1.5*k; g.strokeStyle='#fff'; g.stroke(); } else { g.lineWidth=2*k; g.strokeStyle=col; g.stroke(); } };
+    function drawFull(){
+      const t0=performance.now();
+      while(fScan<fOrder.length && performance.now()-t0<(LOW?5:9)){ for(let n=0;n<200 && fScan<fOrder.length;n++,fScan++){ const k=fOrder[fScan]; fpx[k]=cell(k%FN-FH+.5,(k/FN|0)-FH+.5,feet,.42); } fDirty=true; }
+      if(fDirty && (fScan>=fOrder.length || t0-fPut>350)){ fDirty=false; fPut=t0; outline(fpx,FN); fox.putImageData(fimg,0,0); }
+      const dpr=Math.min(2,devicePixelRatio||1), W=Math.round(innerWidth*dpr), Hh=Math.round(innerHeight*dpr);
+      if(W!==fW || Hh!==fH){ fW=fv.width=W; fH=fv.height=Hh; }
+      const sc=Math.min(W,Hh)/2/fRange, c=Math.cos(NA), s=Math.sin(NA), X0=W/2, Y0=Hh/2;
+      const at=(wx,wz)=>{ const dx=(wx-player.x)*sc, dz=(wz-player.z)*sc; return [X0+dx*c-dz*s, Y0+dx*s+dz*c]; };
+      fx.setTransform(1,0,0,1,0,0); fx.fillStyle=C.bg; fx.fillRect(0,0,W,Hh);
+      fx.save(); fx.translate(X0,Y0); fx.rotate(NA); fx.imageSmoothingEnabled=true; drawGround(fx,sc); fx.drawImage(fo,(-FH-player.x)*sc,(-FH-player.z)*sc,FN*sc,FN*sc); fx.restore();
+      // names of the places on the ground
+      fx.textAlign='center'; fx.textBaseline='middle'; fx.lineJoin='round';
+      if(feet<1.5){ fx.font=`700 ${12*dpr}px "Noto Sans KR",sans-serif`; fx.lineWidth=3.5*dpr;
+        const names=[[0,0,'관평도서관'],[(SCH.X0+SCH.X1)/2,(SCH.Z0+SCH.Z1)/2,'대전관평초등학교']];
+        { const g=new Map(); for(const p of town.places) if(p.label && !/상가$/.test(p.label)){ const e=g.get(p.label)||[0,0,0]; e[0]+=(p.x0+p.x1)/2; e[1]+=(p.z0+p.z1)/2; e[2]++; g.set(p.label,e); }
+          for(const [t,e] of g) names.push([e[0]/e[2],e[1]/e[2],t]); }   // one name for a cluster of houses
+        for(const [wx,wz,t] of names){ const [x,y]=at(wx,wz); if(x<-80*dpr||x>W+80*dpr||y<0||y>Hh) continue; fx.strokeStyle='rgba(255,255,255,.92)'; fx.strokeText(t,x,y); fx.fillStyle='#3d4653'; fx.fillText(t,x,y); } }
+      fx.font=`600 ${11*dpr}px "Noto Sans KR",sans-serif`;
+      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z), same=Math.abs(r.y-player.y)<1.6; dot(fx,x,y,(same?5:4)*dpr,r.color||'#ffd24a',same,dpr);
+        fx.lineWidth=3*dpr; fx.strokeStyle='rgba(255,255,255,.92)'; fx.strokeText(r.name||'',x,y-13*dpr); fx.fillStyle='#3d4653'; fx.fillText(r.name||'',x,y-13*dpr); }
+      me(fx,X0,Y0,NA-player.yaw,1.5*dpr);
+      // compass and scale
+      { const k=dpr, x=48*k, y=140*k; fx.fillStyle='rgba(255,255,255,.92)'; fx.shadowColor='rgba(0,0,0,.25)'; fx.shadowBlur=8*k; fx.beginPath(); fx.arc(x,y,26*k,0,7); fx.fill(); fx.shadowBlur=0;
+        fx.beginPath(); fx.moveTo(x,y-18*k); fx.lineTo(x+6*k,y); fx.lineTo(x-6*k,y); fx.closePath(); fx.fillStyle='#e5533d'; fx.fill();
+        fx.beginPath(); fx.moveTo(x,y+18*k); fx.lineTo(x+6*k,y); fx.lineTo(x-6*k,y); fx.closePath(); fx.fillStyle='#c3c9d1'; fx.fill();
+        fx.font=`800 ${11*k}px sans-serif`; fx.lineWidth=3*k; fx.strokeStyle='rgba(255,255,255,.92)'; fx.strokeText('N',x,y-36*k); fx.fillStyle='#e5533d'; fx.fillText('N',x,y-36*k);
+        const m=[10,20,50,100].find(v=>v*sc>70*k)||100, bx=24*k, by=192*k; fx.fillStyle='#3d4653'; fx.fillRect(bx,by,m*sc,3*k); fx.fillRect(bx,by-5*k,2*k,8*k); fx.fillRect(bx+m*sc-2*k,by-5*k,2*k,8*k);
+        fx.font=`600 ${11*k}px sans-serif`; fx.textAlign='left'; fx.strokeText(m+' m',bx+m*sc+8*k,by+1*k); fx.fillText(m+' m',bx+m*sc+8*k,by+1*k); }
+    }
+    function update(){
+      if(!started) return;
+      if(full && (reading||searchOpen)) setFull(false);
+      if(cv.hidden && fv.hidden){ if(mode||full) apply(); if(cv.hidden && fv.hidden) return; }
+      if(!gotGround) shootGround();
+      // which level: follow the feet once they are on the ground, so a jump does not wipe the map
+      if((player.ground || player.seat || town.driving()) && Math.abs(player.y-feet)>.7){ feet=player.y; cache.clear(); scan=0; dirty=true; if(full) fReset(); }
+      if(full) return drawFull();
+      const i0=Math.floor(player.x/CELL), j0=Math.floor(player.z/CELL);
+      if(i0!==ci || j0!==cj){ ci=i0; cj=j0; scan=0; dirty=true; if(cache.size>90000) cache.clear(); }
+      for(let n=0; scan<order.length && n<BUDGET; scan++){ const o=order[scan], k=(ci+o[0]+32768)*65536+(cj+o[1]+32768);
+        if(!cache.has(k)){ cache.set(k, cell((ci+o[0]+.5)*CELL,(cj+o[1]+.5)*CELL,feet,.26)); n++; dirty=true; } }
+      if(dirty){ dirty=false; px.fill(0);
+        for(const o of order){ const v=cache.get((ci+o[0]+32768)*65536+(cj+o[1]+32768)); if(v) px[(o[1]+H)*N+o[0]+H]=v; }
+        outline(px,N); ox.putImageData(img,0,0); }
+      const css=cv.clientWidth, dpr=Math.min(2,devicePixelRatio||1), W=Math.round(css*dpr);
+      if(W!==size){ size=W; cv.width=cv.height=W; }
+      const R=W/2, range=mode===2?30:17, sc=R/range, yaw=player.yaw, c=Math.cos(yaw), s=Math.sin(yaw);
+      cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,W,W);
+      cx.save(); cx.beginPath(); cx.arc(R,R,R,0,7); cx.clip(); cx.fillStyle=C.bg; cx.fillRect(0,0,W,W);
+      cx.translate(R,R); cx.rotate(yaw); cx.imageSmoothingEnabled=true; drawGround(cx,sc);
+      const m=sc*CELL; cx.drawImage(off, (-H-(player.x/CELL-ci))*m, (-H-(player.z/CELL-cj))*m, N*m, N*m);
+      cx.restore();
+      const at=(wx,wz)=>{ const dx=(wx-player.x)*sc, dz=(wz-player.z)*sc; return [R+dx*c-dz*s, R+dx*s+dz*c]; };
+      // the others on this level (hollow rings for those above or below)
+      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z); if(Math.hypot(x-R,y-R)>R-4*dpr) continue; const same=Math.abs(r.y-player.y)<1.6; dot(cx,x,y,(same?3.8:3)*dpr,r.color||'#ffd24a',same,dpr); }
+      me(cx,R,R,0,dpr);
+      // true north on the rim
+      { const k=R-10*dpr, nx=R+(NX*c-NZ*s)*k, ny=R+(NX*s+NZ*c)*k; cx.font=`800 ${10*dpr}px sans-serif`; cx.textAlign='center'; cx.textBaseline='middle';
+        cx.fillStyle='#fff'; cx.beginPath(); cx.arc(nx,ny,7.5*dpr,0,7); cx.fill(); cx.fillStyle='#e5533d'; cx.fillText('N',nx,ny+.5*dpr); }
+    }
+    return {update, apply, full:()=>full, close:()=>setFull(false)};
+  })();
   function frame(){
     const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
     physics(dt); updateElevator(dt); shutterUpdate(dt); guardsUpdate(dt); school.update(dt);
@@ -5726,7 +5914,8 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       ccTimeT+=dt; if(ccTimeT>.5){ ccTimeT=0; $('ccTime').textContent=new Date().toLocaleString('ko-KR',{hour12:false}); }
       const cc=cctvCams[ccView].cam; cc.aspect=innerWidth/innerHeight; cc.updateProjectionMatrix(); renderer.render(scene,cc);
     } else if(school.cc.on) renderer.render(scene,school.cc.cam);
-    else renderer.render(scene,camera);
+    else if(!mini.full()) renderer.render(scene,camera);   // the full map covers the 3D view
+    mini.update();
     requestAnimationFrame(frame);
   }
   camera.position.set(player.x,player.camY,player.z); camera.rotation.set(player.pitch,player.yaw,0);
