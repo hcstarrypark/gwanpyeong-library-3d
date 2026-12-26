@@ -5663,10 +5663,18 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const C={ road:0xfbfbf8, pave:0xe9e6dc, grass:0xc5e0b0, sand:0xeedfb6, red:0xeda48f, floor:0xfff8ea, wall:0x6f7888, bld:0xd8d1c5, edge:0xa69c8d, bg:'#dfe6ea' };
     const K_FLOOR=abgr(C.floor), K_WALL=abgr(C.wall), K_BLD=abgr(C.bld), K_EDGE=abgr(C.edge), K_VOID=abgr(0x1b2430,120), K_OUT=1;   // K_OUT: open ground, left clear (alpha 0)
     // is this spot inside a building on the storey the feet are on?
-    const inside=(x,z,f)=> (Math.abs(x)<RW+.45 && Math.abs(z)<RL+.45) || (f>F2-1.2 && x>ANX_X0-.4 && x<=-RW && z>ANX_Z0-.4 && z<ANX_Z1+.4) || school.floorAt(x,f,z)>=0 || school.hallAt(x,f,z)>=0;
+    const inside=(x,z,f)=> (Math.abs(x)<RW+.2 && Math.abs(z)<RL+.2) || (f>F2-1.2 && x>ANX_X0-.4 && x<=-RW && z>ANX_Z0-.4 && z<ANX_Z1+.4) || school.floorAt(x,f,z)>=0 || school.hallAt(x,f,z)>=0;
     // out of doors only something solid is a building; ground you simply may not walk on (the school yard) stays ground
     const solidAt=(x,z,f)=>{ for(const c of colliders) if(inXZ(c,x,z,.25) && c.y1>f+STEP && c.y0<f+HEAD) return true; return false; };
-    const cell=(x,z,f)=> blocked(x,z,f) ? (inside(x,z,f) ? K_WALL : f>1.5 ? K_VOID : solidAt(x,z,f) ? K_BLD : K_OUT) : inside(x,z,f) ? K_FLOOR : K_OUT;
+    // indoors only the structure is drawn: whatever stands from the floor to the ceiling (walls, glass, stairs), and
+    // the shell where the storey ends. Shelves stop at 2.9 m and furniture is lower, so they are left out; so are doors.
+    const wallAt=(x,z,f,p)=>{ for(const c of colliders) if(!c.door && c.y0<=f+.4 && c.y1>=f+3.05 && inXZ(c,x,z,p)) return true; return false; };
+    const stuffAt=(x,z,f)=>{ for(const c of colliders) if(inXZ(c,x,z,RAD) && c.y1>f+STEP && c.y0<f+HEAD) return true; return false; };
+    // the library's own outer wall is a limit, not a collider: one cell along the edge, open at the front door and the footbridge
+    const shell=(x,z,f,p)=>{ const m=p>.4?.6:.3; if(Math.abs(x)>=RW+.2 || Math.abs(z)>=RL+.2 || (Math.abs(x)<=RW-m && Math.abs(z)<=RL-m)) return false;
+      if(z>RL-m && Math.abs(x)<LEAF_W && f<1.5) return false; if(f>F2-1.2 && x<0 && Math.abs(x)>RW-m && z>BR_Z0 && z<BR_Z1) return false; return true; };
+    const cell=(x,z,f,p)=> inside(x,z,f) ? (shell(x,z,f,p) || wallAt(x,z,f,p) || blocked(x,z,f) && !stuffAt(x,z,f) ? K_WALL : K_FLOOR)
+      : blocked(x,z,f) ? (f>1.5 ? K_VOID : solidAt(x,z,f) ? K_BLD : K_OUT) : K_OUT;
     // darken the rim of every building block
     const outline=(px,n)=>{ for(let j=1;j<n-1;j++) for(let i=1,k=j*n+1;i<n-1;i++,k++){ const v=px[k]; if(v!==K_BLD && v!==K_EDGE) continue;
       const o=w=>w===K_OUT||w===K_FLOOR||w===K_WALL; px[k]= o(px[k-1])||o(px[k+1])||o(px[k-n])||o(px[k+n]) ? K_EDGE : K_BLD; } };
@@ -5718,7 +5726,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const dot=(g,x,y,r,col,same,k)=>{ g.beginPath(); g.arc(x,y,r,0,7); if(same){ g.fillStyle=col; g.fill(); g.lineWidth=1.5*k; g.strokeStyle='#fff'; g.stroke(); } else { g.lineWidth=2*k; g.strokeStyle=col; g.stroke(); } };
     function drawFull(){
       const t0=performance.now();
-      while(fScan<fOrder.length && performance.now()-t0<(LOW?5:9)){ for(let n=0;n<200 && fScan<fOrder.length;n++,fScan++){ const k=fOrder[fScan]; fpx[k]=cell(k%FN-FH+.5,(k/FN|0)-FH+.5,feet); } fDirty=true; }
+      while(fScan<fOrder.length && performance.now()-t0<(LOW?5:9)){ for(let n=0;n<200 && fScan<fOrder.length;n++,fScan++){ const k=fOrder[fScan]; fpx[k]=cell(k%FN-FH+.5,(k/FN|0)-FH+.5,feet,.42); } fDirty=true; }
       if(fDirty && (fScan>=fOrder.length || t0-fPut>350)){ fDirty=false; fPut=t0; outline(fpx,FN); fox.putImageData(fimg,0,0); }
       const dpr=Math.min(2,devicePixelRatio||1), W=Math.round(innerWidth*dpr), Hh=Math.round(innerHeight*dpr);
       if(W!==fW || Hh!==fH){ fW=fv.width=W; fH=fv.height=Hh; }
@@ -5756,7 +5764,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       const i0=Math.floor(player.x/CELL), j0=Math.floor(player.z/CELL);
       if(i0!==ci || j0!==cj){ ci=i0; cj=j0; scan=0; dirty=true; if(cache.size>90000) cache.clear(); }
       for(let n=0; scan<order.length && n<BUDGET; scan++){ const o=order[scan], k=(ci+o[0]+32768)*65536+(cj+o[1]+32768);
-        if(!cache.has(k)){ cache.set(k, cell((ci+o[0]+.5)*CELL,(cj+o[1]+.5)*CELL,feet)); n++; dirty=true; } }
+        if(!cache.has(k)){ cache.set(k, cell((ci+o[0]+.5)*CELL,(cj+o[1]+.5)*CELL,feet,.26)); n++; dirty=true; } }
       if(dirty){ dirty=false; px.fill(0);
         for(const o of order){ const v=cache.get((ci+o[0]+32768)*65536+(cj+o[1]+32768)); if(v) px[(o[1]+H)*N+o[0]+H]=v; }
         outline(px,N); ox.putImageData(img,0,0); }
