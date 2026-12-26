@@ -40,6 +40,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #zone:empty{opacity:0}
 #mini{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(86px + env(safe-area-inset-top,0px));width:156px;height:156px;border-radius:50%;background:rgba(13,15,18,.6);border:2px solid rgba(255,255,255,.35);box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:3;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #mini.big{width:300px;height:300px}
+#mini.pretty{border-radius:18px;background:none;border-color:rgba(255,255,255,.85)}
+#fullmap.pretty{background:none}
 #mini[hidden]{display:none}
 #fullmap{position:fixed;inset:0;width:100%;height:100%;background:#14171c;touch-action:none}
 #fullmap[hidden],#fullUi[hidden]{display:none}
@@ -5659,7 +5661,23 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const NB=52*Math.PI/180, NX=-Math.sin(NB), NZ=Math.cos(NB), NA=Math.atan2(-NX,-NZ);   // north in the world; the turn that puts it up
     const off=document.createElement('canvas'); off.width=off.height=N;
     const ox=off.getContext('2d'), img=ox.createImageData(N,N), px=new Uint32Array(img.data.buffer), cache=new Map();
-    const FREE=0xf0d6e4eb, WALL=0xf0302a28;   // ABGR
+    // 고화질: the map is the real scene seen from straight above (an orthographic camera drawn into the map's corner of
+    // the 3D canvas), with the sampled walls laid over it indoors, where the cut through the storey leaves walls hollow.
+    // 저사양 모드 keeps the flat two-colour map and never renders the scene twice.
+    const PRETTY=!LOW, FREE=PRETTY?0:0xf0d6e4eb, WALL=PRETTY?0x80282320:0xf0302a28, FFREE=PRETTY?0:0xffd6e4eb, FWALL=PRETTY?0x90282320:0xff3a332f;   // ABGR
+    const mcam=new THREE.OrthographicCamera(-1,1,1,-1,.05,300);
+    const indoor=()=> school.floorAt(player.x,player.y,player.z)>=0 || school.hallAt(player.x,player.y,player.z)>=0 || !(player.z>RL+FACADE_T || town.has(player.x,player.z,player.y));
+    // draw the scene from above into a rectangle of the 3D canvas (CSS pixels, y from the bottom); up = the world direction at the top
+    function shoot(ind,upx,upz,hw,hh,vx,vy,vw,vh){
+      mcam.left=-hw; mcam.right=hw; mcam.top=hh; mcam.bottom=-hh;
+      const y = ind ? player.y+2.15 : player.y+120; mcam.near = ind ? .02 : 1; mcam.far = ind ? 3.6 : 220;   // indoors: cut below the ceiling
+      mcam.up.set(upx,0,upz); mcam.position.set(player.x,y,player.z); mcam.lookAt(player.x,y-1,player.z); mcam.updateProjectionMatrix();
+      mcam.layers.mask=camera.layers.mask; mcam.layers.disable(1);
+      const fig=myFig.g.visible; myFig.g.visible=false;
+      renderer.setScissorTest(true); renderer.setScissor(vx,vy,vw,vh); renderer.setViewport(vx,vy,vw,vh); renderer.render(scene,mcam);
+      renderer.setScissorTest(false); renderer.setViewport(0,0,innerWidth,innerHeight); myFig.g.visible=fig;
+    }
+    cv.classList.toggle('pretty',PRETTY); $('fullmap').classList.toggle('pretty',PRETTY);
     const order=[]; for(let j=-H;j<H;j++) for(let i=-H;i<H;i++) if(i*i+j*j<=H*H) order.push([i,j,i*i+j*j]); order.sort((a,b)=>a[2]-b[2]);
     let mode=+(localStorage.getItem('gwanpyeong-minimap')||1), feet=1e9, ci=1e9, cj=1e9, scan=0, dirty=true, size=0, full=false;
     // full map: a fixed window over the town
@@ -5684,16 +5702,17 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     const arrow=(g,x,y,a,k)=>{ g.save(); g.translate(x,y); g.rotate(a); g.beginPath(); g.moveTo(0,-8*k); g.lineTo(5.5*k,6*k); g.lineTo(0,3*k); g.lineTo(-5.5*k,6*k); g.closePath();
       g.fillStyle='#2f6fd6'; g.fill(); g.lineWidth=1.5*k; g.strokeStyle='#fff'; g.stroke(); g.restore(); };
     function drawFull(){
-      const t0=performance.now();
-      while(fScan<fOrder.length && performance.now()-t0<(LOW?5:9)){ for(let n=0;n<200 && fScan<fOrder.length;n++,fScan++){ const k=fOrder[fScan];
-        fpx[k]=blocked(k%FN-FH+.5,(k/FN|0)-FH+.5,feet)?0xff3a332f:0xffd6e4eb; } fDirty=true; }
+      const t0=performance.now(), ind=indoor(), mask=!PRETTY||ind;
+      if(mask) while(fScan<fOrder.length && performance.now()-t0<(LOW?5:9)){ for(let n=0;n<200 && fScan<fOrder.length;n++,fScan++){ const k=fOrder[fScan];
+        fpx[k]=blocked(k%FN-FH+.5,(k/FN|0)-FH+.5,feet)?FWALL:FFREE; } fDirty=true; }
       if(fDirty){ fDirty=false; fox.putImageData(fimg,0,0); }
       const dpr=Math.min(2,devicePixelRatio||1), W=Math.round(innerWidth*dpr), Hh=Math.round(innerHeight*dpr);
       if(W!==fW || Hh!==fH){ fW=fv.width=W; fH=fv.height=Hh; }
       const sc=Math.min(W,Hh)/2/fRange, c=Math.cos(NA), s=Math.sin(NA), X0=W/2, Y0=Hh/2;
       const at=(wx,wz)=>{ const dx=(wx-player.x)*sc, dz=(wz-player.z)*sc; return [X0+dx*c-dz*s, Y0+dx*s+dz*c]; };
-      fx.setTransform(1,0,0,1,0,0); fx.fillStyle='#14171c'; fx.fillRect(0,0,W,Hh);
-      fx.save(); fx.translate(X0,Y0); fx.rotate(NA); fx.imageSmoothingEnabled=sc<6; fx.drawImage(fo,(-FH-player.x)*sc,(-FH-player.z)*sc,FN*sc,FN*sc); fx.restore();
+      fx.setTransform(1,0,0,1,0,0);
+      if(PRETTY){ fx.clearRect(0,0,W,Hh); shoot(ind,NX,NZ,W/2/sc,Hh/2/sc,0,0,innerWidth,innerHeight); } else { fx.fillStyle='#14171c'; fx.fillRect(0,0,W,Hh); }
+      if(mask){ fx.save(); fx.translate(X0,Y0); fx.rotate(NA); fx.imageSmoothingEnabled=sc<6; fx.drawImage(fo,(-FH-player.x)*sc,(-FH-player.z)*sc,FN*sc,FN*sc); fx.restore(); }
       // names of the places on the ground
       fx.textAlign='center'; fx.textBaseline='middle'; fx.lineJoin='round';
       if(feet<1.5){ fx.font=`700 ${12*dpr}px "Noto Sans KR",sans-serif`; fx.lineWidth=3*dpr;
@@ -5723,27 +5742,29 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       if(full) return drawFull();
       const i0=Math.floor(player.x/CELL), j0=Math.floor(player.z/CELL);
       if(i0!==ci || j0!==cj){ ci=i0; cj=j0; scan=0; dirty=true; if(cache.size>90000) cache.clear(); }
-      for(let n=0; scan<order.length && n<BUDGET; scan++){ const o=order[scan], k=(ci+o[0]+32768)*65536+(cj+o[1]+32768);
+      const ind=indoor(), mask=!PRETTY||ind;
+      if(mask) for(let n=0; scan<order.length && n<BUDGET; scan++){ const o=order[scan], k=(ci+o[0]+32768)*65536+(cj+o[1]+32768);
         if(!cache.has(k)){ cache.set(k, blocked((ci+o[0]+.5)*CELL,(cj+o[1]+.5)*CELL,feet)?WALL:FREE); n++; dirty=true; } }
-      if(dirty){ dirty=false; px.fill(0);
+      if(mask && dirty){ dirty=false; px.fill(0);
         for(const o of order){ const v=cache.get((ci+o[0]+32768)*65536+(cj+o[1]+32768)); if(v) px[(o[1]+H)*N+o[0]+H]=v; }
         ox.putImageData(img,0,0); }
       const css=cv.clientWidth, dpr=Math.min(2,devicePixelRatio||1), W=Math.round(css*dpr);
       if(W!==size){ size=W; cv.width=cv.height=W; }
       const R=W/2, range=mode===2?30:17, sc=R/range, yaw=player.yaw, c=Math.cos(yaw), s=Math.sin(yaw);
       cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,W,W);
-      cx.save(); cx.beginPath(); cx.arc(R,R,R,0,7); cx.clip();
-      cx.translate(R,R); cx.rotate(yaw); cx.imageSmoothingEnabled=true;
-      const m=sc*CELL; cx.drawImage(off, (-H-(player.x/CELL-ci))*m, (-H-(player.z/CELL-cj))*m, N*m, N*m);
-      cx.restore();
+      if(PRETTY){ const b=cv.getBoundingClientRect(), bw=cv.clientLeft; shoot(ind,-s,-c,range,range,b.left+bw,innerHeight-b.bottom+bw,css,css); }
+      if(mask){ cx.save(); cx.beginPath(); if(PRETTY) cx.rect(0,0,W,W); else cx.arc(R,R,R,0,7); cx.clip();
+        cx.translate(R,R); cx.rotate(yaw); cx.imageSmoothingEnabled=true;
+        const m=sc*CELL; cx.drawImage(off, (-H-(player.x/CELL-ci))*m, (-H-(player.z/CELL-cj))*m, N*m, N*m);
+        cx.restore(); }
       const at=(wx,wz)=>{ const dx=(wx-player.x)*sc, dz=(wz-player.z)*sc; return [R+dx*c-dz*s, R+dx*s+dz*c]; };
       // the others on this level (hollow rings for those above or below)
-      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z), d=Math.hypot(x-R,y-R); if(d>R-4*dpr) continue;
+      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z), d=PRETTY?Math.max(Math.abs(x-R),Math.abs(y-R)):Math.hypot(x-R,y-R); if(d>R-4*dpr) continue;
         const same=Math.abs(r.y-player.y)<1.6; cx.beginPath(); cx.arc(x,y,(same?3.6:3)*dpr,0,7);
         if(same){ cx.fillStyle=r.color||'#ffd24a'; cx.fill(); cx.lineWidth=1.2*dpr; cx.strokeStyle='#fff'; cx.stroke(); }
         else { cx.lineWidth=1.6*dpr; cx.strokeStyle=r.color||'#ffd24a'; cx.stroke(); } }
       // true north on the rim, you in the middle
-      { const k=R-9*dpr, nx=R+(NX*c-NZ*s)*k, ny=R+(NX*s+NZ*c)*k; cx.font=`700 ${10*dpr}px sans-serif`; cx.textAlign='center'; cx.textBaseline='middle';
+      { const ux=NX*c-NZ*s, uy=NX*s+NZ*c, k=(R-10*dpr)/(PRETTY?Math.max(Math.abs(ux),Math.abs(uy)):1), nx=R+ux*k, ny=R+uy*k; cx.font=`700 ${10*dpr}px sans-serif`; cx.textAlign='center'; cx.textBaseline='middle';
         cx.fillStyle='rgba(13,15,18,.75)'; cx.beginPath(); cx.arc(nx,ny,7*dpr,0,7); cx.fill(); cx.fillStyle='#ff6b5a'; cx.fillText('N',nx,ny+.5*dpr); }
       arrow(cx,R,R,0,dpr);
     }
