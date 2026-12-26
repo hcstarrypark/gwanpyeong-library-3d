@@ -837,7 +837,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     for(const x of [-9.6,-5.2,7.4,15.6]) addTree(x,RL+14.2,rr(1,1.15));     // street trees just beyond the fence (none on the crossing)
     for(const c of crowns) if(Math.abs(c[1]-49.5)<1.5){ if(c[0]>2 && c[0]<6.5) c[0]=8.3; }   // the far-side trees that hid the school's name move left, clear of the sign and the crossing
     for(let x=-34;x<=34;x+=6) if(x<-15||x>20) addTree(x,RL+10+rr(-1,1),rr(.9,1.2));
-    const filtered=crowns.map((c,i)=>i).filter(i=>{ const [x,z]=crowns[i]; return !(x>-15 && x<19 && z>-RL-2 && z<RL+13.6) && !(x>-35 && x<-18 && z>4 && z<28) && !(x>HALL.x0-2.5 && x<HALL.x1+2.5 && z>HALL.z0-2.5 && z<HALL.z1+2.5) && !(x>SCH.X0-2.5 && x<SCH.X1+2.5 && z>SCH.Z0-2.5 && z<SCH.Z1+2.5) && !(x>HALL.x1 && x<SCH.X0 && z>HALL.bz0-3 && z<HALL.bz1+3); });   // none inside or poking into the school buildings
+    const filtered=crowns.map((c,i)=>i).filter(i=>{ const [x,z]=crowns[i]; return !(x>-15 && x<19 && z>-RL-2 && z<RL+13.6) && !(x>-35 && x<-18 && z>4 && z<28) && !(x>HALL.x0-2.5 && x<HALL.x1+2.5 && z>HALL.z0-2.5 && z<HALL.z1+2.5) && !(x>SCH.X0-2.5 && x<SCH.X1+2.5 && z>SCH.Z0-2.5 && z<SCH.Z1+2.5) && !(x>HALL.x1 && x<SCH.X0 && z>HALL.bz0-3 && z<HALL.bz1+3) && !(x>-61 && x<-40 && z>88 && z<110); });   // none inside or poking into the school buildings
     const trunkGeo=new THREE.CylinderGeometry(.12,.18,3,6); trunkGeo.translate(0,1.5,0);
     const crownGeos=[[0,4.6,0,1.7],[.9,4.0,.4,1.25],[-.8,4.1,-.5,1.3],[.1,5.3,-.3,1.1]].map(([x,y,z,r])=>{ const g=new THREE.SphereGeometry(r,14,10); const pa=g.attributes.position; for(let i=0;i<pa.count;i++){ const px=pa.getX(i),py=pa.getY(i),pz=pa.getZ(i), k=1+.08*Math.sin(px*3.1+pz*2.3)+.06*Math.sin(py*4.7); pa.setXYZ(i,px*k,py*k,pz*k); } g.computeVertexNormals(); g.translate(x,y,z); return g; });
     const tIm=new THREE.InstancedMesh(trunkGeo,new THREE.MeshStandardMaterial({color:0x5a4636,roughness:.9}),filtered.length);
@@ -957,9 +957,9 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       for(const [x,y] of [[500,70],[1500,70],[500,210],[1500,210]]){ g.save(); g.translate(x,y); g.rotate(y<h/2?Math.PI:0); g.fillText('어린이보호구역',0,16); g.restore(); }
       for(const [x,y] of [[300,70],[1700,210]]){ g.strokeStyle='#fff'; g.lineWidth=5; g.beginPath(); g.arc(x,y,30,0,7); g.stroke(); g.font='900 34px "Noto Sans KR", sans-serif'; g.fillText('30',x,y+12); } });
     roadTex.wrapS=roadTex.wrapT=THREE.ClampToEdgeWrapping;
-    const road=new THREE.Mesh(new THREE.PlaneGeometry(80,ROAD1-ROAD0),new THREE.MeshStandardMaterial({map:roadTex,roughness:.95})); road.rotation.x=-Math.PI/2; road.position.set(0,.004,(ROAD0+ROAD1)/2); scene.add(road);
-    // the same children's-zone fence on the far sidewalk, open only at the crossing
-    for(const [x0,x1] of [[-36,9.1],[13.9,36]]){ const len=x1-x0, t=fTex.clone(); t.needsUpdate=true; t.repeat.set(len/4,1);
+    const road=new THREE.Mesh(new THREE.PlaneGeometry(66,ROAD1-ROAD0),new THREE.MeshStandardMaterial({map:roadTex,roughness:.95})); road.rotation.x=-Math.PI/2; road.position.set(0,.004,(ROAD0+ROAD1)/2); scene.add(road);
+    // the same children's-zone fence on the far sidewalk, open only at the crossing; it ends before the cross streets (kerbs at x=±33)
+    for(const [x0,x1] of [[-32.6,9.1],[13.9,32.6]]){ const len=x1-x0, t=fTex.clone(); t.needsUpdate=true; t.repeat.set(len/4,1);
       const f=new THREE.Mesh(new THREE.PlaneGeometry(len,1.0),new THREE.MeshStandardMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,roughness:.5,metalness:.3})); f.position.set((x0+x1)/2,.55,ROAD1+.3); f.userData.noShadow=true; scene.add(f);
       for(let x=x0;x<=x1+.01;x+=len/Math.round(len/2.2)) slab(x-.04,x+.04,0,1.12,ROAD1+.26,ROAD1+.34,X.steel); }
     // the crossing, to the viewer's left of the gate
@@ -970,11 +970,11 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       g.strokeStyle='rgba(245,245,240,.85)'; g.lineWidth=5; for(let x=0;x<=w;x+=85){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,180); g.stroke(); g.beginPath(); g.moveTo(x,h-180); g.lineTo(x,h); g.stroke(); } },{repeat:[2,1]});
     const lot=new THREE.Mesh(new THREE.PlaneGeometry(66,14),new THREE.MeshStandardMaterial({map:lotTex,roughness:.95})); lot.rotation.x=-Math.PI/2; lot.position.set(0,.003,WALL+7); scene.add(lot);
     const drive=new THREE.Mesh(new THREE.PlaneGeometry(12,50),new THREE.MeshStandardMaterial({color:lin(0x66686b),roughness:.95})); drive.rotation.x=-Math.PI/2; drive.position.set(-9,.002,WALL+14+25); scene.add(drive);
-    const lawn=new THREE.Mesh(new THREE.PlaneGeometry(66,52),new THREE.MeshStandardMaterial({color:lin(0x7d9158),roughness:1})); lawn.rotation.x=-Math.PI/2; lawn.position.set(0,.001,WALL+14+26); scene.add(lawn);
+    const lawn=new THREE.Mesh(new THREE.PlaneGeometry(66,47),new THREE.MeshStandardMaterial({color:lin(0x7d9158),roughness:1})); lawn.rotation.x=-Math.PI/2; lawn.position.set(0,.001,WALL+14+23.5);   // up to the street behind, which starts at z=113 scene.add(lawn);
     // the yard, tucked behind both buildings
     const yardTex=ctex(1024,512,(g,w,h)=>{ g.fillStyle='#cdb892'; g.fillRect(0,0,w,h); for(let i=0;i<3000;i++){ g.fillStyle=`rgba(${srr(90,140)|0},${srr(70,110)|0},${srr(40,70)|0},${srr(.05,.2)})`; g.fillRect(srr(0,w),srr(0,h),srr(1,4),srr(1,4)); }
       g.strokeStyle='rgba(255,255,255,.55)'; g.lineWidth=5; g.strokeRect(120,70,780,370); g.beginPath(); g.moveTo(512,70); g.lineTo(512,440); g.stroke(); g.beginPath(); g.arc(512,255,70,0,7); g.stroke(); });
-    const yard=new THREE.Mesh(new THREE.PlaneGeometry(40,24),new THREE.MeshStandardMaterial({map:yardTex,roughness:1})); yard.rotation.x=-Math.PI/2; yard.position.set(-22,.004,96); scene.add(yard);
+    const yard=new THREE.Mesh(new THREE.PlaneGeometry(30,24),new THREE.MeshStandardMaterial({map:yardTex,roughness:1})); yard.rotation.x=-Math.PI/2; yard.position.set(-18,.004,96);   // from the west kerb (x=-33) to the main building scene.add(yard);
     // facades: beige render with white-framed windows for the main building; red brick for the other
     const beigeTex=ctex(512,512,(g,w,h)=>{ g.fillStyle='#d9c9a6'; g.fillRect(0,0,w,h); for(let i=0;i<1200;i++){ g.fillStyle=`rgba(${srr(150,200)|0},${srr(130,170)|0},${srr(90,130)|0},${srr(.05,.15)})`; g.fillRect(srr(0,w),srr(0,h),srr(2,6),srr(2,6)); }
       for(let x=40;x<w-40;x+=160){ g.fillStyle='#f1f1ec'; g.fillRect(x-6,150,132,160); g.fillStyle='#6f8aa0'; g.fillRect(x,156,120,148); g.fillStyle='rgba(255,255,255,.28)'; g.fillRect(x,156,120,26); g.fillStyle='#f1f1ec'; g.fillRect(x+58,156,5,148); g.fillRect(x,228,120,5); }
@@ -4790,7 +4790,39 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       for(const sx of [-1,1]){ const x=sx<0?yx0+1.2:yx1-1.2; for(const z of [zc-1.8,zc+1.8]) slab(x-.05,x+.05,0,2,z-.05,z+.05,white); slab(x-.05,x+.05,1.95,2.05,zc-1.85,zc+1.85,white); } };
     school2('대전동화중학교',-27,27,-106,-94,1,-24,24,-90,-73);
     school2('대전동화초등학교',54,106,-106,-92,1,58,102,-88,-56);
-    school2('대전관평중학교',-106,-54,92,106,-1,-102,-58,54,88);
+    /* 대전관평중학교, outside only. On the map it stands on the same lot as 관평초, north-east of it (-x here), so the
+       street that the grid puts between the two blocks is school ground and nothing fences the schools apart. */
+    { const x0=-106, x1=-62, z0=92, z1=106, xc=(x0+x1)/2, h=4*ST, cream=solid('#e8e0cc'), brick=solid('#9a5540'), court=solid('#b7b1a3'), pave=solid('#b8b2a5'), granite=solid('#a9a59c'), hedge=solid('#4d7a3c'), gymW=solid('#dfe3e6'), gymR=solid('#6f8aa3');
+      const flat=(a,b,c,d,m,y)=>{ const q=new THREE.Mesh(new THREE.PlaneGeometry(b-a,d-c),m); q.rotation.x=-Math.PI/2; q.position.set((a+b)/2,y,(c+d)/2); scene.add(q); };
+      flat(-113,-33,52,113,court,.002);          // the campus ground, over the street between the blocks
+      flat(-47,-33,47,52,pave,.002);             // the pavement carries on across the old street mouth
+      const yardT=ctex(1024,768,(g,w,hh)=>{ g.fillStyle='#cdb892'; g.fillRect(0,0,w,hh); for(let i=0;i<3500;i++){ g.fillStyle=`rgba(${90+Math.random()*50|0},${70+Math.random()*40|0},${40+Math.random()*30|0},${.05+Math.random()*.15})`; g.fillRect(Math.random()*w,Math.random()*hh,1+Math.random()*3,1+Math.random()*3); }
+        g.strokeStyle='rgba(255,255,255,.6)'; g.lineWidth=5; for(const k of [0,26]){ g.beginPath(); const r=hh/2-60-k; g.moveTo(60+k+r,60+k); g.lineTo(w-60-k-r,60+k); g.arc(w-60-k-r,hh/2,r,-Math.PI/2,Math.PI/2); g.lineTo(60+k+r,hh-60-k); g.arc(60+k+r,hh/2,r,Math.PI/2,Math.PI*1.5); g.stroke(); }
+        g.strokeRect(300,230,424,308); g.beginPath(); g.moveTo(512,230); g.lineTo(512,538); g.stroke(); g.beginPath(); g.arc(512,384,56,0,7); g.stroke(); });
+      flat(-102,-60,56,88,new THREE.MeshStandardMaterial({map:yardT,roughness:1}),.005);   // the yard with a track, in front of the building
+      // main building: four storeys of classrooms, a brick stair tower at each end, the entrance in the middle
+      const winT=ctex(256,256,(g,w,hh)=>{ g.fillStyle='#e8e0cc'; g.fillRect(0,0,w,hh); g.fillStyle='#d9d0ba'; g.fillRect(0,hh-24,w,24); g.fillStyle='#fff'; g.fillRect(26,50,204,134); g.fillStyle='#8fb3c9'; g.fillRect(34,58,92,118); g.fillRect(130,58,92,118); g.fillStyle='rgba(255,255,255,.35)'; g.fillRect(34,58,92,38); g.fillRect(130,58,92,38); });
+      const face=(len,hgt,x,z,ry,rows)=>{ const t=winT.clone(); t.needsUpdate=true; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(Math.round(len/3.7),rows);
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(len,hgt),new THREE.MeshStandardMaterial({map:t,roughness:.85})); m.position.set(x,hgt/2,z); m.rotation.y=ry; scene.add(m); };
+      slab(x0,x1,0,h,z0,z1,[cream,cream,cityM.roof,cityM.roof,cream,cream],12); slab(x0-.1,x1+.1,h,h+.7,z0-.1,z1+.1,white); solidBox(x0,x1,z0,z1,h);
+      face(x1-x0,h,xc,z0-.02,Math.PI,4); face(x1-x0,h,xc,z1+.02,0,4);
+      for(const [a,b] of [[x0-3.2,x0],[x1,x1+3.2]]){ slab(a,b,0,h+1.6,z0+1.5,z1-1.5,brick); slab(a-.1,b+.1,h+1.6,h+2,z0+1.4,z1-1.4,white); solidBox(a,b,z0+1.5,z1-1.5,h+1.6); }
+      slab(xc-4.5,xc+4.5,3.1,3.45,z0-3.2,z0,white); for(const x of [xc-4.1,xc+3.8]) slab(x,x+.3,0,3.1,z0-3.1,z0-2.8,white);
+      slab(xc-2.4,xc+2.4,0,2.7,z0-.08,z0,glassF); slab(xc-.04,xc+.04,0,2.7,z0-.1,z0,dark);
+      label(15,1.7,'대전관평중학교','#2b6cb0','#fff',xc,h-1.4,z0-.09,Math.PI,.12);
+      // 체육관, joined to the east end
+      { const a=-58.8, b=-42, c=90, d=108, gh=10.5; slab(a,b,0,gh,c,d,[gymW,gymW,gymR,gymR,gymW,gymW],12); slab(a-.3,b+.3,gh,gh+.8,c-.3,d+.3,gymR); solidBox(a,b,c,d,gh);
+        for(let x=a+2;x<b-2;x+=3.4) slab(x,x+2.2,6.2,8.4,c-.05,c,glassF); for(let z=c+2;z<d-2;z+=3.4) slab(b,b+.05,6.2,8.4,z,z+2.2,glassF);   // high windows to the yard and towards 관평초 slab((a+b)/2-1.6,(a+b)/2+1.6,0,2.6,c-.08,c,dark);
+        label(5.2,1.2,'체육관','#6f8aa3','#fff',(a+b)/2,4.3,c-.09,Math.PI,.12); }
+      // the wall on the road carries on from 관평초's, with this school's gate; hedges along the west side and the back
+      const wallX=(a,b,z)=>{ slab(a,b,0,.6,z-.15,z+.15,granite); slab(a,b,.6,1.5,z+.2,z+.9,hedge); collideBox(a,b,0,1.5,z-.15,z+.9); };
+      wallX(-113,-84,52); wallX(-76,-33,52);
+      for(const x of [-84.5,-76]){ slab(x,x+.5,0,2.3,51.75,52.25,granite); slab(x-.08,x+.58,2.3,2.45,51.67,52.33,white); collideBox(x,x+.5,0,2.3,51.75,52.25); }
+      label(3.0,.55,'대전관평중학교','#3a3f45','#f3ead2',-87.4,1.05,51.83,Math.PI,.05);
+      slab(-113.15,-112.85,0,.6,52,113,granite); slab(-112.8,-112.1,.6,1.5,52.9,113,hedge); collideBox(-113.15,-112.1,0,1.5,52,113);
+      slab(-113,-33,0,.6,112.85,113.15,granite); slab(-113,-33,.6,1.5,112.1,112.8,hedge); collideBox(-113,-33,0,1.5,112.1,113.15);
+      S.places.push({x0:-113,x1:-40,z0:52,z1:113,label:'대전관평중학교'});
+    }
     // 관들길: the low houses to the west
     for(let i=0;i<4;i++) for(let j=0;j<3;j++){ const x=-104+i*13.5, z=-104+j*18; bld('관들길 주택가',x,x+10,z,z+11,j===1?2:3,(i+j)%2?'brick':'stone',1,[],{plain:true,noName:true}); slab(x+4,x+6,0,2.2,z+11,z+11.05,dark); }
     // 9단지: four slabs of flats
@@ -5121,6 +5153,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     if(x>-4.05+r && x<1.2-r && z>S.WALL-1 && z<S.WALL+1.3) return true;   // the open half of the gate
     if((inR(-33,33,S.WALL+.9,S.Z0) || inR(S.BX1,S.X0,S.WALL+.9,S.Z1+6)) && !(x>S.BX0-r && x<S.BX1+r && z>S.BZ0-r && z<S.BZ0+26+r)) return true;   // yard and drive, not through the brick hall
     if(x>S.X0-1.2 && x<S.X0+S.T+.6 && z>S.DZ0+.1+r && z<S.DZ1-.1-r) return true;   // the front door
+    if(inR(-36.6,S.BX1+.6,H.z1+.3,112) || inR(-36.6,-32,S.WALL+.9,112)) return true;   // the yard, and across to 관평중: one campus, no fence between
     return inB;
   }
   function blocked(x,z,feet){
