@@ -38,6 +38,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #mp kbd{font:inherit;font-size:11px;border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:0 4px;margin-left:2px}
 #zone{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(14px + env(safe-area-inset-top,0px));font-size:12.5px;color:var(--chalk);background:rgba(13,15,18,.6);padding:6px 12px;border-radius:999px;pointer-events:none;backdrop-filter:blur(6px);transition:opacity .3s}
 #zone:empty{opacity:0}
+#mini{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(86px + env(safe-area-inset-top,0px));width:156px;height:156px;border-radius:50%;background:rgba(13,15,18,.6);border:2px solid rgba(255,255,255,.35);box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:3;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#mini.big{width:300px;height:300px}
+#mini[hidden]{display:none}
+@media (max-width:720px),(max-height:520px){#mini{width:112px;height:112px}#mini.big{width:min(240px,60vw,60vh);height:min(240px,60vw,60vh)}}
 #legend{background:rgba(40,36,32,.5);padding:8px 12px;border-radius:12px;backdrop-filter:blur(6px);color:#e8e2d8!important;position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font-size:12px;color:var(--mist);line-height:1.9;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 #legend #lgBody{margin-top:6px;display:grid;gap:3px}
 #legend #lgBody[hidden]{display:none}
@@ -316,6 +320,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 <div id="brand"><b>관평도서관</b><small>GWANPYEONG LIBRARY</small></div>
 <div id="zone"></div>
 <div id="mp"></div>
+<canvas id="mini" hidden aria-label="미니맵"></canvas>
 <div id="cross" style="display:none"></div>
 <div id="tip"><b id="tipTitle"></b><span id="tipSub"></span></div>
 <div id="legend"><div id="lgHead"><kbd>H</kbd> 조작법 <span id="lgState">보기</span></div><div id="lgBody" hidden>
@@ -325,13 +330,14 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
   <div><kbd>우클릭</kbd> 책 들기 · <kbd>R</kbd> 읽기 · <kbd>Q</kbd> 제자리에</div>
   <div>의자·벤치 클릭 앉기 · 사다리 마주 보고 <kbd>W</kbd> · <kbd>E</kbd> 문</div>
   <div><kbd>N</kbd> 내 이름 바꾸기 · <kbd>M</kbd> 내 모습(아바타) 바꾸기 · <kbd>V</kbd> 1인칭/3인칭 시점</div>
+  <div><kbd>T</kbd> 미니맵 작게 / 크게 / 끄기 (지도를 눌러도 돼요)</div>
   <div>🚗 4층 관리실 차 키를 가지면 <kbd>C</kbd> 차 만들기·부르기 · 차 옆 <kbd>E</kbd> 타기/내리기 · <kbd>B</kbd> 경적</div>
   <div style="opacity:.7">동네 지도 © OpenStreetMap contributors</div>
 </div></div>
 <div id="paused" hidden>화면을 클릭하면 시점이 고정돼요 · 드래그로도 둘러볼 수 있어요</div>
 <div id="stick"><div id="knob"></div></div>
 <div id="touch">
-  <div class="row"><button id="tName" aria-label="이름 바꾸기"><b>N</b>이름</button><button id="tLook" aria-label="아바타 바꾸기"><b>M</b>모습</button><button id="tView" aria-label="시점 바꾸기"><b>V</b>시점</button></div>
+  <div class="row"><button id="tName" aria-label="이름 바꾸기"><b>N</b>이름</button><button id="tLook" aria-label="아바타 바꾸기"><b>M</b>모습</button><button id="tView" aria-label="시점 바꾸기"><b>V</b>시점</button><button id="tMap" aria-label="미니맵"><b>T</b>지도</button></div>
   <div class="row"><button id="tRead" aria-label="읽기"><b>R</b>읽기</button><button id="tDrop" aria-label="제자리에"><b>Q</b>제자리</button><button id="tJump" aria-label="점프"><b>⤒</b>점프</button></div>
   <div class="row"><button id="tUse" class="big" aria-label="문 열기 / 사용"><b>E</b>문·사용</button></div>
 </div>
@@ -533,6 +539,7 @@ addEventListener('keydown', e=>{
   if(e.code==='KeyN' && hooks.rename && !e.repeat && started) hooks.rename();
   if(e.code==='KeyM' && hooks.relook && !e.repeat && started) hooks.relook();
   if(e.code==='KeyV' && hooks.view && !e.repeat && started) hooks.view();
+  if(e.code==='KeyT' && hooks.map && !e.repeat && started) hooks.map();
   if(/^Digit[1-4]$/.test(e.code) && hooks.elevPick && !e.repeat && started) hooks.elevPick(+e.code.slice(5)-1);
   if(e.code==='KeyC' && !e.repeat && hooks.car && started) hooks.car();
   if(e.code==='KeyB' && !e.repeat && hooks.horn) hooks.horn();
@@ -5557,6 +5564,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
   tap('tRead',()=>hooks.read && hooks.read());
   tap('tDrop',()=>hooks.drop && hooks.drop());
   tap('tView',()=>hooks.view && hooks.view());
+  tap('tMap',()=>hooks.map && hooks.map());
   tap('tName',()=>hooks.rename && hooks.rename());
   tap('tLook',()=>hooks.relook && hooks.relook());
 
@@ -5633,6 +5641,53 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
     else if(ny-gnd>.02) player.ground=false;
     player.y=ny;
   }
+  // ---- minimap: a heading-up radar of where a body can stand on this level, sampled from the same blocked() the
+  // player walks by, so the library floors, the school and the streets all show up without separate map data.
+  // Cells are cached per level and filled a few hundred a frame, nearest first.
+  const mini=(()=>{
+    const cv=$('mini'), cx=cv.getContext('2d'), CELL=.5, N=128, H=N/2, BUDGET=LOW?160:500;
+    const off=document.createElement('canvas'); off.width=off.height=N;
+    const ox=off.getContext('2d'), img=ox.createImageData(N,N), px=new Uint32Array(img.data.buffer), cache=new Map();
+    const FREE=0xf0d6e4eb, WALL=0xf0302a28;   // ABGR
+    const order=[]; for(let j=-H;j<H;j++) for(let i=-H;i<H;i++) if(i*i+j*j<=H*H) order.push([i,j,i*i+j*j]); order.sort((a,b)=>a[2]-b[2]);
+    let mode=+(localStorage.getItem('gwanpyeong-minimap')||1), feet=1e9, ci=1e9, cj=1e9, scan=0, dirty=true, size=0;
+    const apply=()=>{ cv.hidden=!mode||!started; cv.classList.toggle('big',mode===2); size=0; };
+    const cycle=()=>{ mode=(mode+1)%3; localStorage.setItem('gwanpyeong-minimap',mode); apply(); if(!mode) toast('미니맵을 껐어요 · T 키로 다시 켜기'); };
+    hooks.map=cycle;
+    cv.addEventListener('click',e=>{ e.stopPropagation(); mode=mode===2?1:2; localStorage.setItem('gwanpyeong-minimap',mode); apply(); });
+    function update(){
+      if(cv.hidden){ if(mode && started) apply(); if(cv.hidden) return; }
+      // which level: follow the feet once they are on the ground, so a jump does not wipe the map
+      if((player.ground || player.seat || town.driving()) && Math.abs(player.y-feet)>.7){ feet=player.y; cache.clear(); scan=0; dirty=true; }
+      const i0=Math.floor(player.x/CELL), j0=Math.floor(player.z/CELL);
+      if(i0!==ci || j0!==cj){ ci=i0; cj=j0; scan=0; dirty=true; if(cache.size>90000) cache.clear(); }
+      for(let n=0; scan<order.length && n<BUDGET; scan++){ const o=order[scan], k=(ci+o[0]+32768)*65536+(cj+o[1]+32768);
+        if(!cache.has(k)){ cache.set(k, blocked((ci+o[0]+.5)*CELL,(cj+o[1]+.5)*CELL,feet)?WALL:FREE); n++; dirty=true; } }
+      if(dirty){ dirty=false; px.fill(0);
+        for(const o of order){ const v=cache.get((ci+o[0]+32768)*65536+(cj+o[1]+32768)); if(v) px[(o[1]+H)*N+o[0]+H]=v; }
+        ox.putImageData(img,0,0); }
+      const css=cv.clientWidth, dpr=Math.min(2,devicePixelRatio||1), W=Math.round(css*dpr);
+      if(W!==size){ size=W; cv.width=cv.height=W; }
+      const R=W/2, range=mode===2?30:17, sc=R/range, yaw=player.yaw, c=Math.cos(yaw), s=Math.sin(yaw);
+      cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,W,W);
+      cx.save(); cx.beginPath(); cx.arc(R,R,R,0,7); cx.clip();
+      cx.translate(R,R); cx.rotate(yaw); cx.imageSmoothingEnabled=true;
+      const m=sc*CELL; cx.drawImage(off, (-H-(player.x/CELL-ci))*m, (-H-(player.z/CELL-cj))*m, N*m, N*m);
+      cx.restore();
+      const at=(wx,wz)=>{ const dx=(wx-player.x)*sc, dz=(wz-player.z)*sc; return [R+dx*c-dz*s, R+dx*s+dz*c]; };
+      // the others on this level (hollow rings for those above or below)
+      for(const r of remotes.values()){ const [x,y]=at(r.x,r.z), d=Math.hypot(x-R,y-R); if(d>R-4*dpr) continue;
+        const same=Math.abs(r.y-player.y)<1.6; cx.beginPath(); cx.arc(x,y,(same?3.6:3)*dpr,0,7);
+        if(same){ cx.fillStyle=r.color||'#ffd24a'; cx.fill(); cx.lineWidth=1.2*dpr; cx.strokeStyle='#fff'; cx.stroke(); }
+        else { cx.lineWidth=1.6*dpr; cx.strokeStyle=r.color||'#ffd24a'; cx.stroke(); } }
+      // north on the rim, you in the middle
+      { const nx=R-(R-9*dpr)*s, ny=R-(R-9*dpr)*c; cx.font=`700 ${10*dpr}px sans-serif`; cx.textAlign='center'; cx.textBaseline='middle';
+        cx.fillStyle='rgba(13,15,18,.75)'; cx.beginPath(); cx.arc(nx,ny,7*dpr,0,7); cx.fill(); cx.fillStyle='#ff6b5a'; cx.fillText('N',nx,ny+.5*dpr); }
+      cx.beginPath(); cx.moveTo(R,R-8*dpr); cx.lineTo(R+5.5*dpr,R+6*dpr); cx.lineTo(R,R+3*dpr); cx.lineTo(R-5.5*dpr,R+6*dpr); cx.closePath();
+      cx.fillStyle='#2f6fd6'; cx.fill(); cx.lineWidth=1.5*dpr; cx.strokeStyle='#fff'; cx.stroke();
+    }
+    return {update, apply};
+  })();
   function frame(){
     const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
     physics(dt); updateElevator(dt); shutterUpdate(dt); guardsUpdate(dt); school.update(dt);
@@ -5727,6 +5782,7 @@ const GLYPHS = [...new Set((document.currentScript ? document.currentScript.text
       const cc=cctvCams[ccView].cam; cc.aspect=innerWidth/innerHeight; cc.updateProjectionMatrix(); renderer.render(scene,cc);
     } else if(school.cc.on) renderer.render(scene,school.cc.cam);
     else renderer.render(scene,camera);
+    mini.update();
     requestAnimationFrame(frame);
   }
   camera.position.set(player.x,player.camY,player.z); camera.rotation.set(player.pitch,player.yaw,0);
